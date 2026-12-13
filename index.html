@@ -1894,6 +1894,7 @@ async function reload() {
     while (S.idx < S.shells.length) { SFX.rack(); S.gun.kick = 0.6; eject(S.shells[S.idx]); forget(S.idx); S.idx++; await wait(420); }
     await wait(400);
   }
+  await syncPoint();
   if (S.round > 0) await supply();
   await newRound();
 }
@@ -2243,6 +2244,8 @@ async function loop() {
   S.turn = S.multi && S.multi.role === 'guest' ? 'o' : 'p'; S.over = false;
   while (S.lives.p > 0 && S.lives.o > 0) {
     if (roundOver()) await reload();
+    await syncPoint();
+    if (S.over) return;
     const prev = S.turn;
     S.turn = prev === 'p' ? await playerTurn() : await oppTurn();
     if (S.turn !== prev) endTurn(prev);
@@ -2305,6 +2308,18 @@ setInterval(() => {
   if (CLK.side === 'p' && CLK.left <= 0) clockExpire();
   if (CLK.side === 'o' && CLK.left <= -20 && Net.onLeft) { Net.onLeft(); $('endT').textContent = '응답 없음'; $('endS').textContent = '상대가 너무 오래 응답하지 않아 게임을 끝냈어요.'; }
 }, 250);
+// 두 화면의 연출 길이가 달라도(죽는 쪽 연출이 더 김) 여기서 서로 기다렸다가 같이 출발
+async function syncPoint() {
+  const M = S.multi; if (!M || S.over) return;
+  sendMove({ t: 'sync' });
+  let shown = false; const tm = setTimeout(() => { shown = true; hint('상대를 기다리는 중…'); }, 400);
+  for (;;) {
+    const m = M.queue.length ? M.queue.shift() : await new Promise(r => M.waiters.push(r));
+    if (m.t === 'sync') break;
+    M.queue.unshift(m); console.warn('sync: unexpected', m); break;
+  }
+  clearTimeout(tm); if (shown) hint('');
+}
 function sendMove(m) { if (S.multi && S.multi.net) S.multi.net.send(m); }
 const LocalNet = { // two tabs of the same browser (?net=local) — for testing without Firebase
   async host() { this.role = 'host'; this.code = genCode(); this.seed = (Math.random() * 2 ** 31) | 0; this.ch = new BroadcastChannel('lbr-' + this.code); this.ch.onmessage = e => this.recv(e.data); return { code: this.code, seed: this.seed }; },
