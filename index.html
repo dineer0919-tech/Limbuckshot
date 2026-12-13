@@ -2967,36 +2967,35 @@ const SCRIPT = [
   SL('ish', '하…… 그런 유치한 도발에 넘어갈 것 같아요? 무모한 짓을 피하는 건 겁쟁이라서가 아니라 상식이 있어서라고요.', { cam: () => ots('heath', 'ish', { side: 0.25 }) }),
   SL('ish', '혼자서 실컷 방아쇠나 당기면서 노세요.', { go: async () => { face('ish', 0.4); } }),
   SN('이스마엘이 등을 돌리고 다시 자리에 앉으려던 찰나였다.', { cam: () => SHOT.wide, go: async () => { B.cast.heath.tiltKeep = 0; B.cast.heath.tilt = 0; await turn('ish', true); await walk('ish', 1.3, -1.45, 1000); } }),
-  SN('히스클리프가 손가락으로 실탄 하나를 빙글빙글 돌리며, 낮고 비아냥거리는 목소리로 중얼거렸다.', {
+  SN('히스클리프가 손가락으로 실탄 하나를 빙글빙글 돌리며, 이스마엘의 등 뒤에 대고 얄밉게 말꼬리를 늘였다.', {
     cam: () => shotOn('heath', { side: 0.35, d: 1.0, down: 0.35, fov: 40 }), go: async () => { const h = B.cast.heath; face('heath', 0.6); B.shells = [{ live: true, p: [h.x + 0.22, 1.1, h.z + 0.1], ry: 0, rx: 0, spin: true }]; } }),
-  SL('heath', '하기야, 평생 남의 배 밑바닥에서 시키는 대로 노나 젓던 녀석이 뭘 알겠어.', { cam: () => ots('heath', 'ish', { side: 0.3, down: 0.3 }) }),
-  SL('heath', '목숨 걸고 승부하는 배짱 같은 게 있을 리가 없지. 그저 안전제일, 매뉴얼제일 외치면서 남 꽁무니나 쫓아다니는 게 딱 어울려.', { cam: () => shotOn('heath', { side: -0.3, d: 1.1 }) }),
-  SL('heath', '그냥 거기서 얌전히 책이나 읽고 있으라고.', { cam: () => lowOn('heath', { side: 0.35, d: 1.0 }) }),
-  SN('……뚝.', { cam: () => ({ pos: [1.3, 1.5, -0.4], ta: [1.3, 1.4, -1.45], fov: 34, mv: 'push', sp: 0.4 }), cut: true, go: async () => { SFX.clank(); S.shake = 0.6; flashCol('#a3000c', 0.4, 800); B.lampGoal = 0.45; await wait(500); } }),
-  SN('이스마엘의 머릿속에서 무언가 끊어지는 소리가 났다.'),
-  SN('고래를 쫓던 그 지옥 같은 항해, 누군가의 지시에 맹목적으로 따르다 모든 것을 잃었던 과거, 그리고 그 누구보다 치열하게 살아남으려 발버둥 쳤던 자신의 시간들.', { go: async () => { S.hurt = 0.55; SFX.heart(); } }),
-  SN('히스클리프로서는 별생각 없이 내뱉은 말이었겠지만, 그 한마디는 이스마엘의 가장 아픈 곳을 정확히 찌르고 말았다.', { cam: () => ots('heath', 'ish', { side: 0.25, down: 0.25, mv: 'push', sp: 0.5 }) }),
-  SN('움직임을 멈춘 이스마엘의 어깨가 미세하게 떨렸다.', { cam: () => ({ pos: [1.3, 1.45, -0.3], ta: [1.3, 1.35, -1.45], fov: 38, mv: 'push', sp: 0.5 }), go: async () => { for (let i = 0; i < 9; i++) { jolt('ish', 0.28); await wait(110); } } }),
-  SN('그녀는 천천히 고개를 돌렸다. 방금 전까지 짜증을 내던 얼굴은 온데간데없었다.', { go: async () => { SFX.heart(); await turn('ish', false, 1300); face('ish', 'heath'); } }),
-  SN('대신 폭풍 전야의 바다처럼 서늘하고도 광기 어린 눈빛이 히스클리프를 향하고 있었다.', { cam: () => ({ pos: [1.1, 1.5, -0.6], ta: [1.3, 1.43, -1.45], fov: 30, mv: 'push', sp: 0.35 }), cut: true, go: async () => { SFX.heart(); } }),
-  SL('ish', '……방금, 뭐라고 했죠?', { go: async () => { S.hurt = 0.45; } }),
-  SN('낮게 가라앉은 목소리에, 옆에 있던 홍루마저 흠칫하며 어깨를 움츠렸다.', { cam: () => SHOT.wideR, go: async () => { B.lampGoal = 0.8; jolt('honglu', 0.5); jolt('outis', 0.3); crowd('ish', ['heath']); } }),
-  SN('이스마엘은 천천히 걸음을 옮겨, 히스클리프의 맞은편 의자를 거칠게 빼내어 앉았다. 그리고는 드럼통 위의 샷건을 향해 손을 뻗었다.', {
+  SL('heath', '쫀 거 맞네~ 뭐. 저래서 항해사는 어떻게 했대?', { cam: () => ots('heath', 'ish', { side: 0.3, down: 0.3 }), go: () => hopIn('heath', 0.1) }),
+  SN('이스마엘의 걸음이 우뚝 멈췄다.', { cam: () => ({ pos: [1.3, 1.5, -0.4], ta: [1.3, 1.4, -1.45], fov: 34, mv: 'push', sp: 0.4 }), cut: true, go: async () => { SFX.clank(); S.shake = 0.25; jolt('ish', 0.5); await wait(300); } }),
+  SL('ish', '아니, 그러니까 쫀 게 아니라—', { cam: () => shotOn('ish', { side: -0.25, d: 1.0 }), go: async () => { await turn('ish', false, 380); face('ish', 'heath'); } }),
+  SL('heath', '네~ 다음 쫀 사람~', { cam: () => shotOn('heath', { side: 0.4, d: 1.0, fov: 40 }), go: async () => { face('heath', -0.9); await hopIn('heath', 0.12); } }),
+  SL('ish', '제 말 좀 끝까지 들어요! 쫀 게 아니라고—', { cam: () => ots('heath', 'ish', { side: 0.28 }), go: async () => { jolt('ish', 0.6); await walk('ish', 1.2, -0.95, 450, true); } }),
+  SL('heath', '아~ 안 들려~ 난 패배자의 말 따윈 듣지 않아~', { cam: () => lowOn('heath', { side: 0.35, d: 1.05, y: 0.65 }), go: async () => { await turn('heath', true, 320); await hopIn('heath', 0.1); } }),
+  SL('rodion', '푸핫! 히스, 너 오늘 진짜 얄밉다!', { cam: () => shotOn('rodion', { side: 0.35 }), go: async () => { const r = B.cast.rodion; r.roll = 0; r.y = 0; face('rodion', 'heath'); await hopIn('rodion', 0.15); } }),
+  SL('ish', '……하. 하하.', { cam: () => shotOn('ish', { side: 0, d: 0.85, fov: 34, sp: 0.4 }), cut: true, go: async () => { SFX.heart(); for (let i = 0; i < 6; i++) { jolt('ish', 0.22); await wait(110); } } }),
+  SN('……뚝. 참고 또 참던 이스마엘의 인내심이 마침내 바닥을 드러냈다.', { go: async () => { SFX.clank(); S.shake = 0.45; B.lampGoal = 0.6; flashCol('#a3000c', 0.22, 500); await wait(350); } }),
+  SL('ish', '……좋아요. 해요. 하자고요.', { cam: () => ({ pos: [1.0, 1.5, -0.35], ta: [1.2, 1.43, -0.95], fov: 30, mv: 'push', sp: 0.35 }), cut: true, go: async () => { SFX.heart(); } }),
+  SN('히스클리프가 기다렸다는 듯 씩 웃으며 돌아섰다. 버스 안의 공기가 단숨에 달아올랐고, 홍루가 "어머" 하고 입을 가렸다.', { cam: () => SHOT.wideR, go: async () => { B.lampGoal = 0.85; await turn('heath', false, 320); jolt('honglu', 0.5); hopIn('rodion', 0.12); crowd('ish', ['heath']); } }),
+  SN('이스마엘은 성큼성큼 걸어와 히스클리프의 맞은편 의자를 거칠게 빼내어 앉았다. 그리고는 드럼통 위의 샷건을 향해 손을 뻗었다.', {
     cam: () => SHOT.table, go: async () => {
       B.shells = []; const h = B.cast.heath;
       await tw(300, e => { h.x = -1.5 - 0.25 * e; });
-      await walk('ish', 0.6, 0.45, 1700); SFX.thunk(); S.shake = 0.3;
+      await walk('ish', 0.6, 0.45, 1500); SFX.thunk(); S.shake = 0.3;
       B.locked = new Set(['heath', 'ish']); face('ish', -0.95); face('heath', 0.95);
     } }),
-  SL('ish', '남의 배 밑바닥? 배짱? 하…… 좋아요. 오늘 당신 그 텅 빈 머릿통을 확실하게 열어젖혀 주죠.', { cam: () => ots('heath', 'ish', { side: 0.28, back: 0.6, z: 0.15 }) }),
+  SL('ish', '장전하세요. 그 얄미운 입, 오늘 제가 확실하게 닫아 드릴 테니까.', { cam: () => ots('heath', 'ish', { side: 0.28, back: 0.6, z: 0.15 }) }),
   SN('이스마엘이 서늘한 미소를 지으며 히스클리프의 눈을 똑바로 응시했다.', { cam: () => ({ pos: [-0.6, 1.4, 1.6], ta: [-0.6, 1.3, 0.4], fov: 50, mv: 'push', sp: 0.6 }) }),
-  SL('ish', '장전하세요. 당신 머리에 바람구멍이 먼저 나는지, 아니면 제가 끝까지 살아남는지……', { cam: () => ots('heath', 'ish', { side: -0.25, back: 0.55, z: 0.15, fov: 38 }) }),
-  SL('ish', '남은 7시간 동안 아주 지겹도록 확인해 보자고요.', { cam: () => shotOn('ish', { side: -0.2, d: 0.85, fov: 36 }) }),
-  SL('heath', '크하핫! 이제야 말이 좀 통하네! 좋아, 누가 먼저 바닥을 기는지 한 번 보자고!', { cam: () => ots('ish', 'heath', { side: -0.28, back: 0.55, z: 0.15 }), go: () => hopIn('heath', 0.18) }),
+  SL('ish', '남은 7시간 동안, 누가 진짜 쫄보인지 아주 지겹도록 확인해 보자고요.', { cam: () => shotOn('ish', { side: -0.2, d: 0.85, fov: 36 }) }),
+  SL('heath', '크하핫! 그래야 이스마엘이지! 좋아, 누가 먼저 바닥을 기는지 한 번 보자고!', { cam: () => ots('ish', 'heath', { side: -0.28, back: 0.55, z: 0.15 }), go: () => hopIn('heath', 0.18) }),
   SN('히스클리프가 환호성을 지르며 실탄과 공포탄을 샷건의 약실에 밀어 넣기 시작했다. 철컥, 철컥, 찰칵.', { cam: () => SHOT.crateSide, cut: true, go: async () => { for (let i = 0; i < 3; i++) { await wait(380); SFX.load(); S.shake = 0.08; } } }),
   SN('탄환이 장전되는 소리가 고요한 버스 안에 울려 퍼졌다.', { cam: () => ({ pos: [-0.6, 1.15, 1.15], ta: [-0.6, 1.0, 0.35], fov: 40, mv: 'push' }), go: async () => { SFX.rack(); S.shake = 0.25; } }),
-  SL('rodion', '오~ 재밌어지는데! 난 히스클리프한테 한 표! 쟤 저래 봬도 뒷골목에서 뒹굴던 짬이 있잖아?', { cam: () => shotOn('rodion', { side: 0.35 }), go: async () => { const r = B.cast.rodion; r.roll = 0; r.y = 0; face('rodion', -0.2); await hopIn('rodion', 0.2); } }),
+  SL('rodion', '자, 자! 메피스토펠레스 타이틀 매치다! 난 히스클리프한테 한 표! 쟤 저래 봬도 뒷골목에서 뒹굴던 짬이 있잖아?', { cam: () => shotOn('rodion', { side: 0.35 }), go: async () => { const r = B.cast.rodion; r.roll = 0; r.y = 0; face('rodion', -0.2); await hopIn('rodion', 0.2); } }),
   SL('honglu', '그럼 저는 이스마엘 씨 쪽에 걸어 볼게요~ 저 눈빛, 아무래도 진심이신 것 같거든요.', { cam: () => shotOn('honglu', { side: -0.35 }), go: async () => { face('honglu', -0.3); await hopIn('honglu', 0.15); } }),
+  SL('dq', '오오! 정의로운 결투의 시작이로다! 심판은 이 돈키호테가 맡겠소!', { cam: () => lowOn('dq', { side: -0.3, d: 1.3 }), go: () => hopIn('dq', 0.2) }),
   SN('로쟈와 홍루가 신이 나서 내기를 걸기 시작했고, 돈키호테는 눈을 초롱초롱 빛내며 드럼통 옆에 바짝 달라붙었다.', { cam: () => SHOT.wide, go: async () => { face('rodion', 'honglu'); face('honglu', 'rodion'); await walk('dq', -1.2, -0.5, 1500); face('dq', 0.3); await hopIn('dq', 0.15); await hopIn('dq', 0.15); } }),
   SN('그 광경을 지켜보던 단테는 머리의 시곗바늘을 맹렬하게 떨며 절규했다.', { cam: () => lowOn('dante', { side: 0.4, d: 1.3 }), go: async () => { for (let i = 0; i < 5; i++) { SFX.tick(); jolt('dante', 1.4); await wait(120); } } }),
   SL('dante', '<안 돼! 왜 아무도 내 말은 안 듣는 거야?! 당장 그 총 내려놔!!>', { go: async () => { S.shake = 0.45; jolt('dante', 2); SFX.tick(); face('dante', 0); } }),
