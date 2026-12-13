@@ -2324,6 +2324,7 @@ const LocalNet = { // two tabs of the same browser (?net=local) — for testing 
 };
 const FB_VER = '10.12.2';
 function loadScript(u) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = () => rej(new Error('Firebase를 불러오지 못했어요. 이 페이지에서는 외부 연결이 막혀 있을 수 있어요 (GitHub Pages 버전에서 해 주세요).')); document.head.appendChild(s); }); }
+function fbErr(e) { const m = String(e && (e.code || e.message) || e); if (/permission/i.test(m)) return new Error('Firebase가 접근을 막았어요. Realtime Database → 규칙 탭에 규칙을 넣고 게시해 주세요.'); return new Error('연결 오류: ' + m); }
 const FireNet = {
   async init() {
     if (!window.FIREBASE_CONFIG) throw new Error('index.html 위쪽의 FIREBASE_CONFIG에 Firebase 설정값을 넣어야 멀티가 열려요.');
@@ -2336,7 +2337,7 @@ const FireNet = {
     let code = null, seed = (Math.random() * 2 ** 31) | 0;
     for (let i = 0; i < 8 && !code; i++) {
       const c = genCode(), ref = this.db.ref('rooms/' + c);
-      const r = await ref.transaction(cur => cur ? undefined : { status: 'wait', seed, t: firebase.database.ServerValue.TIMESTAMP });
+      let r; try { r = await ref.transaction(cur => cur ? undefined : { status: 'wait', seed, t: firebase.database.ServerValue.TIMESTAMP }); } catch (e) { throw fbErr(e); }
       if (r.committed) { code = c; this.ref = ref; }
     }
     if (!code) throw new Error('방을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -2349,8 +2350,13 @@ const FireNet = {
   async join(code) {
     await this.init(); this.role = 'guest';
     const ref = this.db.ref('rooms/' + code);
-    const r = await ref.transaction(cur => { if (!cur || cur.status !== 'wait') return; cur.status = 'play'; return cur; });
-    if (!r.committed) throw new Error('방을 찾을 수 없거나 이미 시작한 방이에요.');
+    // 트랜잭션은 처음에 로컬 캐시(비어 있음=null)로 한 번 불리므로, null이면 null을 돌려 서버 값으로 재시도하게 한다
+    let r;
+    try { r = await ref.transaction(cur => { if (cur === null) return null; if (cur.status !== 'wait') return; cur.status = 'play'; return cur; }); }
+    catch (e) { throw fbErr(e); }
+    const v = r.snapshot.val();
+    if (!v) throw new Error('방을 찾을 수 없어요. 코드를 다시 확인해 주세요.');
+    if (!r.committed || v.status !== 'play') throw new Error('이미 시작한 방이에요.');
     this.ref = ref;
     ref.child('presence/guest').onDisconnect().remove(); ref.child('presence/guest').set(true);
     this.listen();
