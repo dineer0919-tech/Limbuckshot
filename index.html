@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </head>
 <body>
 <style>
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;image-rendering:pixelated;image-rendering:crisp-edges}
 #hud{position:fixed;inset:0;pointer-events:none}
 .bar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:12px;padding:max(10px,env(safe-area-inset-top)) 14px 0}
 .who{display:flex;flex-direction:column;gap:4px;padding:8px 12px;background:rgba(10,8,7,.62);border:1px solid rgba(239,230,216,.12);border-radius:6px}
@@ -1699,7 +1699,19 @@ function onTap(x, y) {
     if (Math.hypot(x - s[0], y - s[1]) < Math.max(120, innerWidth * 0.18)) { const r = actRes; actRes = null; r({ gun: true }); }
   }
 }
-cv.addEventListener('pointerdown', e => { ptr = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false }; if (e.pointerType !== 'mouse') S.look.touch = true; });
+cv.addEventListener('pointerdown', e => {
+  ptr = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, long: false };
+  if (e.pointerType !== 'mouse') {
+    S.look.touch = true;
+    const p0 = ptr;
+    p0.lp = setTimeout(() => {
+      if (ptr !== p0 || p0.moved || S.cardLock) return;
+      const it = pickItem(p0.sx, p0.sy, null); if (!it) return;
+      p0.long = true; clearTimeout(window._cardT); showCard(it.d, it.owner, true);
+      try { navigator.vibrate && navigator.vibrate(12); } catch (er) { }
+    }, 380);
+  }
+});
 cv.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') {
     S.look.touch = false;
@@ -1713,18 +1725,20 @@ cv.addEventListener('pointermove', e => {
 });
 cv.addEventListener('pointerup', e => {
   const p = ptr; ptr = null; S.look.hold = false;
+  if (p) clearTimeout(p.lp);
+  if (p && p.long) { clearTimeout(window._cardT); window._cardT = setTimeout(() => { if (!S.cardLock) hideCard(); }, 1400); return; }
   if (!p || p.moved) return;
-  if (e.pointerType !== 'mouse') { const it = pickItem(e.clientX, e.clientY, null); if (it && !actRes && !stealRes && !itemRes) { showCard(it.d, it.owner, true); setTimeout(hideCard, 1800); } }
+  if (e.pointerType !== 'mouse') { const it = pickItem(e.clientX, e.clientY, null); if (it && !actRes && !stealRes && !itemRes) { clearTimeout(window._cardT); showCard(it.d, it.owner, true); window._cardT = setTimeout(() => { if (!S.cardLock) hideCard(); }, 1800); } }
   onTap(e.clientX, e.clientY);
 });
-cv.addEventListener('pointercancel', () => { ptr = null; S.look.hold = false; });
+cv.addEventListener('pointercancel', () => { if (ptr) clearTimeout(ptr.lp); if (ptr && ptr.long) { window._cardT = setTimeout(() => { if (!S.cardLock) hideCard(); }, 1400); } ptr = null; S.look.hold = false; });
 cv.addEventListener('mouseleave', () => { S.look.tx = 0; S.look.ty = 0; if (hovered && !S.cardLock) { hovered = null; hideCard(); } });
 $('cMe').onclick = () => { if (choiceRes) { const r = choiceRes; choiceRes = null; r('me'); } };
 $('cOpp').onclick = () => { if (choiceRes) { const r = choiceRes; choiceRes = null; r('opp'); } };
 const cancelShot = () => { if (choiceRes) { const r = choiceRes; choiceRes = null; r('cancel'); } };
 $('cCancel').onclick = cancelShot;
 addEventListener('keydown', e => { if (e.key === 'Escape') cancelShot(); });
-cv.addEventListener('contextmenu', e => { if (choiceRes) { e.preventDefault(); cancelShot(); } });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); if (choiceRes) cancelShot(); });
 
 // ================= status HUD =================
 function renderStatus() {
