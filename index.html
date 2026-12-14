@@ -872,9 +872,10 @@ void main(){
   alb*=mix(1.,.55+.6*grime,top);
   sp=mix(.22,.03,rust)+scr*.3;rough=mix(.55,.9,rust);
   if(uTS>0&&top>.5)tableSkin(W,alb,sp,rough,em);
-  float bm=top>.5?texture(uBT,W.xz/2.2+.5).a:texture(uBS,vec2(atan(W.z,W.x)*.15915+.5,(TOPY-W.y)/.95)).a;
+  vec4 btx=top>.5?texture(uBT,W.xz/2.2+.5):texture(uBS,vec2(atan(W.z,W.x)*.15915+.5,(TOPY-W.y)/.95));float bm=btx.a;
+  vec3 tcol=btx.rgb;float isDef=step(.94,min(tcol.r,min(tcol.g,tcol.b)));
   float bth=smoothstep(.35,1.,bm);float bmk=smoothstep(.04,.3,bm);
-  alb=mix(alb,mix(vec3(.085,.004,.006),vec3(.028,.001,.003),bth)*(.75+.4*n3(W*70.)),bmk);sp=mix(sp,.35+.5*bth,bmk);rough=mix(rough,.18,bmk);
+  vec3 stn=mix(tcol*tcol*.35,vec3(.085,.004,.006),isDef);alb=mix(alb,mix(stn,stn*.33,bth)*(.75+.4*n3(W*70.)),bmk);sp=mix(sp,.35+.5*bth,bmk);rough=mix(rough,.18,bmk);
  }else if(m==11){
   float c=fbm(vec3(W.x*1.3,0.,W.z*1.3));float f=n3(vec3(W.x*60.,1.,W.z*60.));
   alb=vec3(.05,.048,.045)*(.6+.7*c)*(.85+.3*f);
@@ -955,16 +956,16 @@ uniform sampler2D uTex;uniform vec3 uNrm,uTint;uniform float uAlpha,uSil;uniform
 ${NOISE}${LIGHT}
 void main(){vec4 t=texture(uTex,vUV);if(t.a<.5)discard;
  if(uSplN>0){vec2 u=vUV;vec2 ts=vec2(textureSize(uTex,0));float asp=ts.x/ts.y;float a=0.;
-  for(int i=0;i<16;i++){if(i>=uSplN)break;vec4 q=uSpl[i];float r=q.z;
-   vec2 dv=vec2((u.x-q.x)*asp,u.y-q.y);float dist=length(dv);
+  float cid=0.;for(int i=0;i<16;i++){if(i>=uSplN)break;vec4 q=uSpl[i];float r=q.z;
+   vec2 dv=vec2((u.x-q.x)*asp,u.y-q.y);float dist=length(dv);float ci=floor(q.w);q.w=fract(q.w);
    float n=n3(vec3(u.x*asp*38.,u.y*38.,q.w*31.));
    float blob=1.-smoothstep(r*(.45+.7*n),r*(.55+.7*n),dist);
    float sat=step(.8,n3(vec3(u.x*asp*150.,u.y*150.,q.w*17.)))*(1.-smoothstep(r*1.1,r*2.8,dist));
    float wob=(n3(vec3(q.w*9.,u.y*6.,2.))-.5)*r*.5;
    float dl=r*(1.6+3.2*fract(q.w*3.7));
    float drip=(1.-smoothstep(r*.1,r*.2,abs(dv.x-wob)))*step(0.,dv.y)*(1.-smoothstep(dl*.6,dl,dv.y));
-   a=max(a,max(blob,max(sat*.85,drip)));}
-  vec3 bc=t.rgb*vec3(.62,.12,.11)+vec3(.12,.0,.008);
+   float ai=max(blob,max(sat*.85,drip));if(ai>a){a=ai;cid=ci;}}
+  vec3 bc=cid<.5?t.rgb*vec3(.62,.12,.11)+vec3(.12,.0,.008):cid<1.5?t.rgb*.08+vec3(.012):cid<2.5?t.rgb*vec3(.1,.16,.5)+vec3(.0,.02,.14):cid<3.5?t.rgb*.35+vec3(.3,.29,.27):t.rgb*vec3(.5,.4,.12)+vec3(.55,.4,.1);
   t.rgb=mix(t.rgb,bc,a*.86);}
  vec3 L;float att=lampAtt(vW,L);float sh=shadowAt(vLS);
  float nl=max(dot(uNrm,L),0.)*.55+.45;
@@ -989,11 +990,21 @@ layout(location=0) in vec2 aP;uniform mat4 uModel,uLVP;out vec2 vUV;void main(){
 const FS_DEPS = `#version 300 es
 precision mediump float;in vec2 vUV;uniform sampler2D uTex;out vec4 o;void main(){if(texture(uTex,vUV).a<.5)discard;o=vec4(1);}`;
 const VS_PT = `#version 300 es
-layout(location=0) in vec3 aP;layout(location=1) in float aS;layout(location=2) in vec4 aC;
-uniform mat4 uVP;uniform float uScale;uniform vec3 uLamp;out vec4 vC;
-void main(){vec4 c=uVP*vec4(aP,1);gl_Position=c;gl_PointSize=min(aS*uScale/c.w,70.);float d=length(uLamp-aP);vC=vec4(aC.rgb*clamp(2.2/(d*d),.12,1.4),aC.a);}`;
+layout(location=0) in vec3 aP;layout(location=1) in float aS;layout(location=2) in vec4 aC;layout(location=3) in float aSh;layout(location=4) in float aRot;
+uniform mat4 uVP;uniform float uScale;uniform vec3 uLamp;out vec4 vC;out float vSh,vRot;
+void main(){vec4 c=uVP*vec4(aP,1);gl_Position=c;gl_PointSize=min(aS*uScale/c.w,aSh>.5?140.:70.);float d=length(uLamp-aP);vC=vec4(aC.rgb*clamp(2.2/(d*d),aSh>.5?.35:.12,1.4),aC.a);vSh=aSh;vRot=aRot;}`;
 const FS_PT = `#version 300 es
-precision mediump float;in vec4 vC;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;o=vec4(vC.rgb,vC.a*(1.-r*r));}`;
+precision mediump float;in vec4 vC;in float vSh,vRot;out vec4 o;
+void main(){vec2 q=gl_PointCoord*2.-1.;int sh=int(vSh+.5);
+ if(sh==0){float r=dot(q,q);if(r>1.)discard;o=vec4(vC.rgb,vC.a*(1.-r*r));return;}
+ float cs=cos(vRot),sn=sin(vRot);vec2 p=vec2(cs*q.x-sn*q.y,sn*q.x+cs*q.y);vec3 col=vC.rgb;float a=vC.a;
+ if(sh==1||sh==2){if(abs(p.x)>.6||abs(p.y)>.88)discard;float bd=max(step(.5,abs(p.x)),step(.78,abs(p.y)));col=mix(vec3(.95,.93,.88),vec3(.55,.52,.48),bd)*vC.rgb;float pip=1.-step(.2,length(p*vec2(1.,.8)));col=mix(col,sh==1?vec3(.8,.04,.07):vec3(.04),pip);}
+ else if(sh==3){if(abs(p.x)>.75||abs(p.y)>.32)discard;}
+ else if(sh==4){float e=p.x*p.x/.18+p.y*p.y/.95;if(e>1.)discard;col*=1.25-.6*e;}
+ else if(sh==5){float e=p.x*p.x/.045+p.y*p.y;if(e>1.)discard;col*=.6+.6*abs(sin(p.y*34.+sign(p.x)*2.));if(abs(p.x)<.025)col=vec3(.3,.3,.33)*vC.rgb*3.;}
+ else if(sh==6){float r=length(p);if(r>1.)discard;float an=atan(p.y,p.x);float st=step(.5,fract(an*1.91));col=mix(col,vec3(.93,.9,.85)*length(vC.rgb)*.8,max(step(.66,r)*st,step(.38,r)*step(r,.47))*.9);col*=1.-.35*step(.95,r);}
+ else if(sh==7){float v=max(1.-abs(p.x)*5.-abs(p.y)*.8,1.-abs(p.y)*5.-abs(p.x)*.8);v=max(v,1.-length(p)*2.);if(v<=0.)discard;a*=v;}
+ o=vec4(col,a);}`;
 
 function prog(vs, fs) {
   const p = gl.createProgram();
@@ -1435,6 +1446,14 @@ gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32,
 gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 32, 12);
 gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
 gl.bindVertexArray(null);
+const ptVAO2 = gl.createVertexArray(); gl.bindVertexArray(ptVAO2);
+const ptBuf2 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf2);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 40, 12);
+gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 16);
+gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 40, 32);
+gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 40, 36);
+gl.bindVertexArray(null);
 
 // shadow map
 const SHN = 1024;
@@ -1466,7 +1485,7 @@ function bakeBlood() {
   bTx.clearRect(0, 0, 512, 512); bSx.clearRect(0, 0, 1024, 128);
   bTx.fillStyle = '#fff'; bSx.fillStyle = '#fff';
   for (const q of S.splats) {
-    const [x, z, r, seed] = q; let rs = Math.floor(seed * 1000) % 233280;
+    const [x, z, r, seed] = q; bTx.fillStyle = bSx.fillStyle = q[4] || '#ffffff'; let rs = Math.floor(seed * 1000) % 233280;
     const rr = () => { rs = (rs * 9301 + 49297) % 233280; return rs / 233280; };
     const cx = (x / 2.2 + 0.5) * 512, cy = (z / 2.2 + 0.5) * 512, R = r / 2.2 * 512;
     const away = Math.atan2(z, x);
@@ -1742,6 +1761,11 @@ const SFX = {
       o.connect(g); o2.connect(g); g.connect(master); o.start(t + d); o2.start(t + d); o.stop(t + d + 2.3); o2.stop(t + d + 2.3);
     }
   },
+  popper() { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(); n.buffer = noiseBuf(0.25); const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800; const g = AC.createGain(); env(g, t, 0.001, 0.5, 0.18); n.connect(f); f.connect(g); g.connect(master); n.start(t);
+    const o = AC.createOscillator(), g2 = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(900, t + 0.05); o.frequency.exponentialRampToValueAtTime(2400, t + 0.3); env(g2, t + 0.05, 0.01, 0.05, 0.25); o.connect(g2); g2.connect(master); o.start(t + 0.05); o.stop(t + 0.35); },
+  caw() { if (!AC) return; [0, 0.22].forEach(d => { const t = AC.currentTime + d, o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(760, t); o.frequency.exponentialRampToValueAtTime(380, t + 0.16); f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 3; env(g, t, 0.01, 0.22, 0.14); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + 0.2); }); },
+  riffle() { if (!AC) return; for (let i = 0; i < 16; i++) { const t = AC.currentTime + i * 0.016, n = AC.createBufferSource(); n.buffer = noiseBuf(0.02); const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200 + i * 60; const g = AC.createGain(); env(g, t, 0.001, 0.22, 0.015); n.connect(f); f.connect(g); g.connect(master); n.start(t); } },
+  ding() { if (!AC) return; const t = AC.currentTime; for (const [fq, a] of [[1760, 0.12], [2637, 0.07], [3520, 0.04]]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = fq; env(g, t, 0.002, a, 1.2); o.connect(g); g.connect(master); o.start(t); o.stop(t + 1.3); } },
   chips(n = 6) { if (!AC) return; for (let i = 0; i < n; i++) setTimeout(() => { SFX.tink(); }, i * rnd(40, 90)); },
   tink() {
     if (!AC) return; const t = AC.currentTime; const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = rnd(2600, 3600);
@@ -1786,15 +1810,34 @@ function splatScreen() {
 }
 function clearSplat(ms) { spC.style.transition = `opacity ${ms / window.LBR.SPD}ms`; spC.style.opacity = 0; }
 
+// ================= blood themes (kill effects colour the gore itself) =================
+const KT = {
+  base: { pc: [0.31, 0, 0.01], st: [0.14, 0, 0.005], mist: [0.2, 0, 0.01], lens: [70, 0, 5], spr: 0, tab: '#ffffff', flash: '#fff6e8', pflash: '#a3000c', hs: 260 },
+  k1: { pc: [0.06, 0.06, 0.07], st: [0.025, 0.025, 0.03], mist: [0.05, 0.05, 0.06], lens: [16, 16, 22], gloss: true, spr: 1, tab: '#1a1a20', flash: '#ffffff', pflash: '#050505', hs: 320 },
+  k2: { pc: [0.04, 0.1, 0.55], st: [0.02, 0.05, 0.32], mist: [0.03, 0.07, 0.4], lens: [12, 34, 150], spr: 2, tab: '#3050d0', flash: '#2a50ff', pflash: '#0a1a6a', hs: 320 },
+  k3: { flash: '#ffffff', hs: 300 },
+  k4: { pc: [0.26, 0.24, 0.21], st: [0.13, 0.12, 0.11], mist: [0.3, 0.28, 0.25], lens: [95, 90, 82], spr: 3, tab: '#a8a49c', flash: '#d8d0c0', pflash: '#4a463e', hs: 320 },
+  k5: { pc: [0.48, 0, 0.06], lens: [120, 0, 24], flash: '#ff2a50', pflash: '#b0102a', hs: 340 },
+  k6: { pc: [0.2, 0, 0.01], lens: [40, 0, 4], flash: '#000000', pflash: '#30000a', hs: 360 },
+  k7: { flash: '#ffffff', hs: 320 },
+  k8: { flash: '#ffe7a0', hs: 320 },
+  k9: { pc: [2.4, 1.7, 0.5], add: true, st: [0.5, 0.38, 0.1], mist: [0.7, 0.5, 0.12], lens: [255, 200, 70], glow: true, spr: 4, tab: '#ffd060', flash: '#fff4d0', pflash: '#ffd870', hs: 520 },
+  k10: { pc: [0.36, 0, 0.01], flash: '#fff1d8', hs: 200 },
+};
+let BT = null;
+function bt() { return BT || KT.base; }
+function btv(k) { const t = bt(); return t[k] !== undefined ? t[k] : KT.base[k]; }
+function setBT(def) { const t = def ? Object.assign({ id: def.id }, KT.base, KT[def.id] || {}) : null; BT = t; if (t) setTimeout(() => { if (BT === t) BT = null; }, 2800 / window.LBR.SPD); return t || KT.base; }
 // ================= particles =================
 function burst(at, n, dirBias, spread, speed) {
   for (let i = 0; i < n; i++) {
     const v = V3.add(V3.mul(dirBias, speed * rnd(0.4, 1.1)), [rnd(-1, 1) * spread, rnd(-0.3, 1) * spread, rnd(-1, 1) * spread]);
-    S.parts.push({ p: V3.add(at, [rnd(-0.04, 0.04), rnd(-0.04, 0.04), rnd(-0.02, 0.02)]), v, s: rnd(0.005, 0.02), c: [rnd(0.22, 0.4), 0.0, 0.01, 1], life: 3, add: false });
+    const pc = btv('pc'), k = rnd(0.72, 1.3);
+    S.parts.push({ p: V3.add(at, [rnd(-0.04, 0.04), rnd(-0.04, 0.04), rnd(-0.02, 0.02)]), v, s: rnd(0.005, 0.02), c: [pc[0] * k, pc[1] * k, pc[2] * k, 1], life: 3, add: !!bt().add, stc: btv('st'), tab: btv('tab') });
   }
 }
 function mist(at, n, dir) {
-  for (let i = 0; i < n; i++) S.parts.push({ p: V3.add(at, [rnd(-0.05, 0.05), rnd(-0.05, 0.05), 0]), v: V3.add(V3.mul(dir, rnd(0.3, 1.2)), [rnd(-0.5, 0.5), rnd(-0.2, 0.6), rnd(-0.5, 0.5)]), s: rnd(0.06, 0.16), c: [0.2, 0.0, 0.01, 0.3], life: rnd(0.8, 1.6), add: false, nog: true, smoke: true });
+  for (let i = 0; i < n; i++) S.parts.push({ p: V3.add(at, [rnd(-0.05, 0.05), rnd(-0.05, 0.05), 0]), v: V3.add(V3.mul(dir, rnd(0.3, 1.2)), [rnd(-0.5, 0.5), rnd(-0.2, 0.6), rnd(-0.5, 0.5)]), s: rnd(0.06, 0.16), c: [...btv('mist'), 0.3], life: rnd(0.8, 1.6), add: false, nog: true, smoke: true });
 }
 function flashFx(at) {
   for (let i = 0; i < 22; i++) S.parts.push({ p: at.slice(), v: [rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)].map(x => x * 0.9), s: rnd(0.06, 0.22), c: [3, 1.8, 0.6, 1], life: rnd(0.05, 0.12), add: true, nog: true });
@@ -1806,6 +1849,8 @@ function updParts(dt) {
   for (const q of S.parts) {
     q.life -= dt;
     if (q.stuck) continue;
+    if (q.vr) q.rot = (q.rot || 0) + q.vr * dt;
+    if (q.keep) { const rr = Math.hypot(q.p[0], q.p[2]); if ((q.p[1] <= TOP + 0.004 && q.p[1] > TOP - 0.08 && rr < 1.0) || q.p[1] <= 0.004) { q.p[1] = q.p[1] > 0.5 ? TOP + 0.004 : 0.005; q.stuck = true; q.v = [0, 0, 0]; q.vr = 0; q.life = q.keep; q.add = false; continue; } }
     if (q.dr) { q.v[1] -= q.dr.g * dt; const k = Math.max(0, 1 - q.dr.k * dt); q.v[0] *= k; q.v[2] *= k; if (q.v[1] < -q.dr.max) q.v[1] = -q.dr.max; q.v[0] += Math.sin(S.t * q.dr.f + q.dr.ph) * q.dr.a * dt; q.v[2] += Math.cos(S.t * q.dr.f * 0.8 + q.dr.ph) * q.dr.a * dt; if (q.fade) q.c[3] = Math.min(q.a0, q.life * 1.5); }
     if (!q.nog) q.v[1] -= 9.8 * dt;
     if (q.smoke) { q.v = V3.mul(q.v, 0.96); q.v[1] += 0.3 * dt; q.s += dt * 0.12; q.c[3] = Math.max(0, q.c[3] - dt * 0.35); }
@@ -1813,19 +1858,19 @@ function updParts(dt) {
     const r = Math.hypot(q.p[0], q.p[2]);
     if (q.nonstick && ((q.p[1] <= TOP + 0.002 && r < 1.01) || q.p[1] <= 0.003)) { q.life = 0; continue; }
     if (!q.nog && ((q.p[1] <= TOP + 0.002 && q.p[1] > TOP - 0.06 && r < 1.01) || q.p[1] <= 0.003)) {
-      const onTop = q.p[1] > 0.5; q.p[1] = onTop ? TOP + 0.003 : 0.004; q.stuck = true; q.s *= 1.3; q.c = [0.14, 0.0, 0.005, 0.95]; q.life = 0.8;
-      if (onTop && Math.random() < 0.1) addSplat(q.p[0], q.p[2], rnd(0.012, 0.03));
+      const onTop = q.p[1] > 0.5; q.p[1] = onTop ? TOP + 0.003 : 0.004; q.stuck = true; q.s *= 1.3; q.c = [...(q.stc || [0.14, 0.0, 0.005]), 0.95]; q.life = 0.8; q.add = false;
+      if (onTop && Math.random() < 0.1) addSplat(q.p[0], q.p[2], rnd(0.012, 0.03), q.tab);
     }
   }
-  for (const q of S.parts) if (q.stuck) q.c[3] = Math.max(0, Math.min(0.95, q.life));
+  for (const q of S.parts) if (q.stuck) q.c[3] = Math.max(0, Math.min(q.keep ? 1 : 0.95, q.life));
   S.parts = S.parts.filter(q => q.life > 0 && q.p[1] > -0.5);
   S.flashI *= Math.exp(-dt * 30);
 }
 
 // ================= blood splats on drum =================
-function addSplat(x, z, r) {
+function addSplat(x, z, r, col) {
   if (Math.hypot(x, z) > 0.99) return;
-  const q = [x, z, r, rnd(0, 100)];
+  const q = [x, z, r, rnd(0, 100), col || btv('tab')];
   bloodDirty = true;
   if (S.splats.length < 48) S.splats.push(q);
   else { let mi = 0; S.splats.forEach((p, i) => { if (p[2] < S.splats[mi][2]) mi = i; }); if (S.splats[mi][2] < r) S.splats[mi] = q; }
@@ -1858,25 +1903,31 @@ function updSpent(dt) {
   }
 }
 // ================= lens blood =================
-const lens = { drops: [], smears: [], wipe: null, on: false };
+const lens = { drops: [], smears: [], stk: [], wipe: null, on: false };
+function lensStick(kind, n, cols) {
+  const w = innerWidth, h = innerHeight, m = Math.max(w, h);
+  for (let i = 0; i < n; i++) lens.stk.push({ k: kind, x: rnd(0.08, 0.92) * w, y: rnd(0.08, 0.85) * h, rot: rnd(0, 6.3), s: (kind === 'card' ? rnd(0.05, 0.08) : kind === 'feather' ? rnd(0.06, 0.1) : kind === 'conf' ? rnd(0.012, 0.02) : rnd(0.025, 0.045)) * m, col: cols[i % cols.length], a: 1, t: 0, vy: kind === 'feather' || kind === 'petal' ? rnd(6, 20) : 0 });
+  lens.on = true;
+}
 function lensSplash(n, big) {
   const w = innerWidth, h = innerHeight;
   for (let i = 0; i < n; i++) {
     const cx = big ? rnd(-0.05, 1.05) : rnd(0.15, 0.85), cy = big ? rnd(-0.05, 1.05) : rnd(0.05, 0.8);
     const r = (big ? rnd(0.025, 0.09) : rnd(0.012, 0.055)) * Math.max(w, h);
-    lens.drops.push({ x: cx * w, y: cy * h, y0: cy * h, r, a: rnd(0.5, 0.72), vy: r > 0.035 * Math.max(w, h) ? rnd(18, 55) : rnd(0, 8),
+    lens.drops.push({ col: btv('lens'), glow: !!bt().glow, gloss: !!bt().gloss, x: cx * w, y: cy * h, y0: cy * h, r, a: rnd(0.5, 0.72), vy: r > 0.035 * Math.max(w, h) ? rnd(18, 55) : rnd(0, 8),
       parts: Array.from({ length: 5 }, () => [rnd(-0.45, 0.45), rnd(-0.45, 0.45), rnd(0.35, 0.75)]),
       sat: Array.from({ length: 8 }, () => { const a = rnd(0, 6.3), d = rnd(1.1, 3.2); return [Math.cos(a) * d, Math.sin(a) * d, rnd(0.03, 0.12)]; }) });
   }
   lens.on = true;
 }
 function lensWipe(ms) { lens.wipe = { t: 0, d: ms / 1000 / window.LBR.SPD }; SFX.swish(); return wait(ms); }
-function lensClear() { lens.drops = []; lens.smears = []; lens.wipe = null; }
-function blob(x, y, r, a) {
-  spX.fillStyle = `rgba(70,0,5,${a})`; spX.beginPath(); spX.arc(x, y, r, 0, 7); spX.fill();
+function lensClear() { lens.drops = []; lens.smears = []; lens.stk = []; lens.wipe = null; }
+function blob(x, y, r, a, c = [70, 0, 5]) {
+  spX.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${a})`; spX.beginPath(); spX.arc(x, y, r, 0, 7); spX.fill();
 }
 function lensDraw(dt) {
   if (!lens.on) return;
+  if (!lens.drops.length && !lens.smears.length && !lens.stk.length && !lens.wipe) { if (spC.width) { spX.setTransform(1, 0, 0, 1, 0, 0); spX.clearRect(0, 0, spC.width, spC.height); } lens.on = false; return; }
   const w = innerWidth, h = innerHeight;
   const ls = W / w;
   if (spC.width !== W || spC.height !== H) { spC.width = W; spC.height = H; }
@@ -1890,22 +1941,36 @@ function lensDraw(dt) {
   for (let i = lens.drops.length - 1; i >= 0; i--) {
     const d = lens.drops[i];
     if (d.x < wx - d.r * 0.3) {
-      lens.smears.push({ x: d.x + d.r * 0.8, y: d.y, rx: d.r * 2.6, ry: d.r * 0.55, a: 0.42 });
+      lens.smears.push({ x: d.x + d.r * 0.8, y: d.y, rx: d.r * 2.6, ry: d.r * 0.55, a: 0.42, col: d.col });
       lens.drops.splice(i, 1); continue;
     }
     if (d.vy > 0) { d.y += d.vy * dt; d.vy *= Math.exp(-dt * 0.4); }
-    if (d.y - d.y0 > 2) { spX.fillStyle = `rgba(85,0,5,${d.a * 0.55})`; const tw_ = d.r * 0.34; spX.beginPath(); spX.roundRect(d.x - tw_, d.y0, tw_ * 2, d.y - d.y0, tw_); spX.fill(); }
-    for (const [ox, oy, s] of d.parts) blob(d.x + ox * d.r, d.y + oy * d.r, d.r * s, d.a * 0.55);
-    blob(d.x, d.y, d.r * 0.42, d.a * 0.5);
-    for (const [ox, oy, s] of d.sat) blob(d.x + ox * d.r, d.y0 + oy * d.r, d.r * s, d.a * 0.8);
-    spX.fillStyle = 'rgba(255,200,190,.10)'; spX.beginPath(); spX.ellipse(d.x - d.r * 0.25, d.y - d.r * 0.3, d.r * 0.16, d.r * 0.08, -0.6, 0, 7); spX.fill();
+    const dc = d.col || [70, 0, 5];
+    if (d.glow) { spX.shadowColor = 'rgba(255,200,80,.9)'; spX.shadowBlur = d.r * 0.6; }
+    if (d.y - d.y0 > 2) { spX.fillStyle = `rgba(${Math.min(255, dc[0] + 15)},${dc[1]},${dc[2]},${d.a * 0.55})`; const tw_ = d.r * 0.34; spX.beginPath(); spX.roundRect(d.x - tw_, d.y0, tw_ * 2, d.y - d.y0, tw_); spX.fill(); }
+    for (const [ox, oy, s] of d.parts) blob(d.x + ox * d.r, d.y + oy * d.r, d.r * s, d.a * 0.55, dc);
+    blob(d.x, d.y, d.r * 0.42, d.a * 0.5, dc);
+    for (const [ox, oy, s] of d.sat) blob(d.x + ox * d.r, d.y0 + oy * d.r, d.r * s, d.a * 0.8, dc);
+    spX.shadowBlur = 0;
+    spX.fillStyle = d.gloss ? 'rgba(220,225,240,.38)' : 'rgba(255,200,190,.10)'; spX.beginPath(); spX.ellipse(d.x - d.r * 0.25, d.y - d.r * 0.3, d.r * (d.gloss ? 0.22 : 0.16), d.r * (d.gloss ? 0.11 : 0.08), -0.6, 0, 7); spX.fill();
+    if (d.gloss) { spX.strokeStyle = 'rgba(150,155,175,.35)'; spX.lineWidth = Math.max(1, d.r * 0.06); spX.beginPath(); spX.arc(d.x, d.y, d.r * 0.5, 3.6, 5.4); spX.stroke(); }
   }
   for (let i = lens.smears.length - 1; i >= 0; i--) {
     const m = lens.smears[i]; if (!lens.wipe) m.a -= dt * 0.22;
     if (m.a <= 0) { lens.smears.splice(i, 1); continue; }
     const g = spX.createLinearGradient(m.x - m.rx, 0, m.x + m.rx, 0);
-    g.addColorStop(0, 'rgba(90,0,6,0)'); g.addColorStop(0.3, `rgba(95,0,6,${m.a})`); g.addColorStop(1, 'rgba(90,0,6,0)');
+    const mc = m.col || [90, 0, 6]; g.addColorStop(0, `rgba(${mc[0]},${mc[1]},${mc[2]},0)`); g.addColorStop(0.3, `rgba(${mc[0]},${mc[1]},${mc[2]},${m.a})`); g.addColorStop(1, `rgba(${mc[0]},${mc[1]},${mc[2]},0)`);
     spX.fillStyle = g; spX.beginPath(); spX.ellipse(m.x, m.y, m.rx, m.ry, 0.05, 0, 7); spX.fill();
+  }
+  for (let i = lens.stk.length - 1; i >= 0; i--) {
+    const k = lens.stk[i]; k.t += dt; if (k.x < wx) { k.a -= dt * 6; k.x += dt * w * 1.5; } else if (k.t > 5) k.a -= dt * 0.6;
+    if (k.vy) k.y += k.vy * dt; if (k.a <= 0 || k.y > h + 50) { lens.stk.splice(i, 1); continue; }
+    const sc = Math.min(1, 0.4 + k.t * 6); spX.save(); spX.globalAlpha = Math.max(0, Math.min(1, k.a)); spX.translate(k.x, k.y); spX.rotate(k.rot); spX.scale(sc, sc);
+    if (k.k === 'card') { spX.fillStyle = '#f2eee4'; spX.fillRect(-k.s * 0.36, -k.s * 0.5, k.s * 0.72, k.s); spX.strokeStyle = '#8a8478'; spX.lineWidth = 2; spX.strokeRect(-k.s * 0.36, -k.s * 0.5, k.s * 0.72, k.s); spX.fillStyle = k.col; spX.font = `bold ${k.s * 0.42}px Georgia`; spX.textAlign = 'center'; spX.textBaseline = 'middle'; spX.fillText(k.col === '#151515' ? '♠' : '♥', 0, 0); }
+    else if (k.k === 'petal') { spX.fillStyle = k.col; spX.beginPath(); spX.ellipse(0, 0, k.s * 0.38, k.s * 0.8, 0, 0, 7); spX.fill(); spX.fillStyle = 'rgba(255,255,255,.18)'; spX.beginPath(); spX.ellipse(-k.s * 0.1, -k.s * 0.2, k.s * 0.12, k.s * 0.35, 0, 0, 7); spX.fill(); }
+    else if (k.k === 'feather') { spX.fillStyle = k.col; spX.beginPath(); spX.ellipse(0, 0, k.s * 0.16, k.s * 0.9, 0, 0, 7); spX.fill(); spX.strokeStyle = '#4a4a52'; spX.lineWidth = 1.5; spX.beginPath(); spX.moveTo(0, -k.s * 0.9); spX.lineTo(0, k.s * 1.05); spX.stroke(); }
+    else if (k.k === 'conf') { spX.fillStyle = k.col; spX.fillRect(-k.s, -k.s * 0.45, k.s * 2, k.s * 0.9); }
+    spX.restore();
   }
   if (lens.wipe) { // sleeve
     spX.save(); spX.translate(wx, h * 0.62); spX.rotate(0.22);
@@ -1972,7 +2037,7 @@ function addSpl(k, n, big) {
   const L = S.bloodSpl[k] || (S.bloodSpl[k] = []);
   for (let i = 0; i < n && L.length < 16; i++) {
     const near = i === 0;
-    L.push([hx + rnd(-0.13, 0.13) * (near ? 0.3 : 1), cv + (near ? rnd(0.03, 0.07) : rnd(0.04, 0.26)), near ? rnd(0.03, 0.045) * (big ? 1.2 : 1) : rnd(0.01, 0.028), Math.random()]);
+    L.push([hx + rnd(-0.13, 0.13) * (near ? 0.3 : 1), cv + (near ? rnd(0.03, 0.07) : rnd(0.04, 0.26)), near ? rnd(0.03, 0.045) * (big ? 1.2 : 1) : rnd(0.01, 0.028), btv('spr') + Math.random() * 0.98]);
   }
 }
 function drawMesh(P, mesh, model) { gl.uniformMatrix4fv(P.u.uModel, false, model); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.n); }
@@ -2068,18 +2133,18 @@ function render() {
   if (all.length) {
     gl.useProgram(PP.p); gl.uniformMatrix4fv(PP.u.uVP, false, VP); gl.uniform3fv(PP.u.uLamp, LAMP);
     gl.uniform1f(PP.u.uScale, H / Math.tan(S.fovE / 2));
-    gl.bindVertexArray(ptVAO); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf);
+    gl.bindVertexArray(ptVAO2); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf2);
     gl.enable(gl.BLEND); gl.depthMask(false);
     for (const add of [false, true]) {
       const list = all.filter(q => !!q.add === add); if (!list.length) continue;
-      const d = new Float32Array(list.length * 8);
-      list.forEach((q, i) => { d.set(q.p, i * 8); d[i * 8 + 3] = q.s; d.set(q.c, i * 8 + 4); });
+      const d = new Float32Array(list.length * 10);
+      list.forEach((q, i) => { d.set(q.p, i * 10); d[i * 10 + 3] = q.s; d.set(q.c, i * 10 + 4); d[i * 10 + 8] = q.sh || 0; d[i * 10 + 9] = q.rot || 0; });
       gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW);
       gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.POINTS, 0, list.length);
     }
-    const fl = all.filter(q => !q.add && !q.stuck && !q.nog);
-    if (fl.length) {
+    const fl = all.filter(q => !q.add && !q.stuck && !q.nog && !q.sh);
+    if (fl.length) { gl.bindVertexArray(ptVAO); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf);
       const d = new Float32Array(fl.length * 16);
       fl.forEach((q, i) => { const t = V3.sub(q.p, V3.mul(q.v, 0.035)); d.set(q.p, i * 16); d.set(q.c, i * 16 + 4); d.set(t, i * 16 + 8); d.set([q.c[0] * 0.7, 0, 0, q.c[3] * 0.6], i * 16 + 12); });
       gl.useProgram(PL.p); gl.uniformMatrix4fv(PL.u.uVP, false, VP); gl.uniform3fv(PL.u.uLamp, LAMP);
@@ -2112,7 +2177,7 @@ function frame(now) {
   S.glow = S.glowOn ? 0.35 + 0.3 * Math.sin(S.t * 5) : S.glow * Math.exp(-dt * 8);
   if (S.spurt > 0 && S.spr.vis && S.opp) {
     S.spurt -= dt; const pulse = Math.max(0, Math.sin(S.t * 15)), nk = [S.spr.x + S.opp.headX, S.opp.chin - 0.05 + S.spr.y, OPP_Z + 0.03];
-    for (let i = 0; i < 4; i++) S.parts.push({ p: V3.add(nk, [rnd(-0.03, 0.03), 0, rnd(-0.01, 0.01)]), v: [rnd(-0.3, 0.3), 0.6 + 2.2 * pulse * rnd(0.6, 1), rnd(-0.15, 0.45)], s: rnd(0.005, 0.014), c: [rnd(0.2, 0.36), 0, 0.01, 1], life: 2.5, add: false });
+    const spc = btv('pc'); for (let i = 0; i < 4; i++) S.parts.push({ stc: btv('st'), tab: btv('tab'), add: !!bt().add, p: V3.add(nk, [rnd(-0.03, 0.03), 0, rnd(-0.01, 0.01)]), v: [rnd(-0.3, 0.3), 0.6 + 2.2 * pulse * rnd(0.6, 1), rnd(-0.15, 0.45)], s: rnd(0.005, 0.014), c: [spc[0] * 0.9, spc[1] * 0.9, spc[2] * 0.9, 1], life: 2.5 });
   }
   for (const it of S.items) { if (it.hover) it.ry += dt * 1.6; if (it.camAttach) it.p = M4.pt(curCamWorld, it.camAttach); if (it.worn === 'o') it.vis = S.spr.vis; }
   { const L = S.look, k2 = 1 - Math.exp(-rdt * 2.2); if (L.touch && !L.hold) { L.tx *= Math.exp(-rdt * 0.9); L.ty *= Math.exp(-rdt * 0.9); } L.x += (L.tx - L.x) * k2; L.y += (L.ty - L.y) * k2; }
@@ -2300,28 +2365,39 @@ function driftP(at, n, cols, o = {}) {
       dr: { g: o.g ?? 1.2, k: o.k ?? 1.6, max: o.max ?? 0.5, f: rnd(2, 4), ph: rnd(0, 6.3), a: o.sway ?? 0.6 } });
   }
 }
+function shapeBurst(at, n, sh, cols, o = {}) {
+  for (let i = 0; i < n; i++) {
+    const c = cols[i % cols.length];
+    S.parts.push({ p: V3.add(at, [rnd(-0.05, 0.05), rnd(-0.05, 0.05), rnd(-0.03, 0.03)]), v: [rnd(-1, 1) * (o.spd || 1.6), rnd(0.2, 1.3) * (o.up || 1.6), rnd(-0.6, 1) * (o.spd || 1.6) * 0.7 + (o.fwd || 0)],
+      s: rnd(o.s0 || 0.03, o.s1 || 0.05), c: [c[0], c[1], c[2], c[3] ?? 1], sh, rot: rnd(0, 6.3), vr: rnd(-1, 1) * (o.spin ?? 9), life: rnd(o.l0 || 2.2, o.l1 || 3.4), add: !!o.add, nog: true, keep: o.keep ?? 14,
+      dr: { g: o.g ?? 2.2, k: o.k ?? 1.4, max: o.max ?? 0.9, f: rnd(2, 4), ph: rnd(0, 6.3), a: o.sway ?? 0.5 } });
+  }
+}
+const HX = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
 function killFx(def, at, tgt) {
   if (!def) return;
-  const H = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
-  const k = def.pv.k, id = def.id;
-  if (k === 'ink') { const c = def.pv.c.map(H); for (let i = 0; i < 50; i++) S.parts.push({ p: V3.add(at, [rnd(-0.04, 0.04), rnd(-0.04, 0.04), 0]), v: [rnd(-1.4, 1.4), rnd(-0.2, 1.6), rnd(-0.8, 0.8)], s: rnd(0.008, 0.024), c: c[i % c.length].slice(), life: 2, add: false }); mist(at, 10, [0, 0.4, 0.5]); }
-  else if (k === 'conf') driftP(at, 70, ['#ff4d4d', '#ffd84d', '#4dd2ff', '#7dff6a', '#ff7ae0', '#ffffff'].map(H), { spd: 1.6, up: 1.6, g: 1.4, k: 1.8, max: 0.45, s0: 0.01, s1: 0.02 });
-  else if (k === 'dust') puff(at, 34, [0.42, 0.4, 0.37, 0.45], 0.5);
-  else if (k === 'rose') { driftP(at, 46, ['#ff2a50', '#ff6f8a', '#e0103a', '#ff9ab0'].map(H), { spd: 1.1, up: 1.2, g: 0.9, k: 2.2, max: 0.28, sway: 1.1, s0: 0.022, s1: 0.038, l0: 2.4, l1: 3.6 }); flashCol('#ff2a4a', 0.16, 600); }
-  else if (k === 'crow') { driftP(at, 34, ['#2a2a33', '#44444f', '#15151a', '#5a5a6e'].map(H), { spd: 1.0, up: 1.3, g: 0.7, k: 2.4, max: 0.22, sway: 1.3, s0: 0.028, s1: 0.048, l0: 2.6, l1: 3.8 }); flashCol('#000000', 0.3, 500); SFX.whoosh(); }
-  else if (k === 'card') { driftP(at, 32, ['#f4f0e6', '#f4f0e6', '#f4f0e6', '#c0141c', '#151515'].map(H), { spd: 1.8, up: 1.4, g: 1.1, k: 2.0, max: 0.4, sway: 0.9, s0: 0.03, s1: 0.045 }); SFX.swish && SFX.swish(); }
-  else if (k === 'chip') { const c = ['#c0141c', '#1f4fc0', '#1d8a3c', '#e8c040', '#f0ece4'].map(H); for (let i = 0; i < 36; i++) S.parts.push({ p: at.slice(), v: [rnd(-1.6, 1.6), rnd(0.6, 2.4), rnd(-1, 1)], s: rnd(0.018, 0.028), c: c[i % c.length].slice(), life: 1.6, add: false, nonstick: true }); SFX.chips(8); }
-  else if (k === 'holy') {
-    const top = [at[0], at[1] + 2.2, at[2]];
-    for (let i = 0; i < 140; i++) { const y = rnd(0, 2.2); S.parts.push({ p: [at[0] + rnd(-0.12, 0.12), at[1] + y, at[2] + rnd(-0.1, 0.1)], v: [rnd(-0.1, 0.1), -rnd(0.8, 2.4), rnd(-0.1, 0.1)], s: rnd(0.02, 0.06), c: [3, 2.4, 1.2, 1], life: rnd(0.3, 0.9), add: true, nog: true }); }
-    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; S.parts.push({ p: at.slice(), v: [Math.cos(a) * 1.4, rnd(-0.1, 0.2), Math.sin(a) * 1.4], s: 0.03, c: [2.6, 2.1, 1.1, 1], life: 0.5, add: true, nog: true }); }
-    driftP(at, 30, [[3, 2.5, 1.3, 1]], { add: true, g: -0.4, up: 0.6, spd: 0.6, max: 0.3, s0: 0.01, s1: 0.02, l0: 1.2, l1: 2.2 });
-    flashCol('#fff4d0', 0.65, 900); SFX.choir(); S.flashPos = top; S.flashI = 6;
-  } else if (k === 'triple') {
-    [140, 280].forEach((ms, j) => setTimeout(() => {
-      SFX.bang(); S.shake = Math.max(S.shake, 0.9 + j * 0.3); flashCol('#fff1d8', 0.5, 220);
+  const id = def.id, me = tgt === 'p';
+  if (id === 'k1' || id === 'k2') { burst(at, 160, me ? [0, 0.4, 0.5] : [0, 0.7, -1], 1.4, 2.8); mist(at, 22, [0, 0.4, 0.6]); lensSplash(me ? 10 : 7, true); SFX.splat(); }
+  else if (id === 'k3') { shapeBurst(at, 110, 3, ['#ff4d4d', '#ffd84d', '#4dd2ff', '#7dff6a', '#ff7ae0', '#ffffff'].map(HX), { spd: 2.4, up: 2.2, s0: 0.016, s1: 0.026, g: 2.6, k: 1.8, max: 0.6, spin: 14, sway: 0.8 }); lensStick('conf', me ? 16 : 9, ['#ff4d4d', '#ffd84d', '#4dd2ff', '#7dff6a', '#ff7ae0']); SFX.popper(); }
+  else if (id === 'k4') { puff(at, 60, [0.42, 0.4, 0.37, 0.55], 0.7); burst(at, 120, [0, 0.6, -0.8], 1.3, 2.4); lensSplash(me ? 9 : 6, true); SFX.whoosh(); SFX.thud(); }
+  else if (id === 'k5') { shapeBurst(at, 70, 4, ['#ff2a50', '#e0103a', '#ff6f8a', '#b8002a'].map(HX), { spd: 1.8, up: 1.8, s0: 0.032, s1: 0.05, g: 1.3, k: 2.2, max: 0.35, spin: 4, sway: 1.2, l0: 3, l1: 4.5 }); lensStick('petal', me ? 9 : 6, ['#e0103a', '#ff2a50', '#b8002a']); SFX.shimmer && SFX.shimmer(); }
+  else if (id === 'k6') { shapeBurst(at, 46, 5, ['#1a1a20', '#2c2c34', '#3c3c48'].map(HX), { spd: 1.6, up: 1.9, s0: 0.05, s1: 0.08, g: 0.9, k: 2.6, max: 0.25, spin: 3, sway: 1.5, l0: 3.5, l1: 5 }); lensStick('feather', me ? 6 : 4, ['#18181e', '#26262e']); SFX.caw(); SFX.whoosh(); }
+  else if (id === 'k7') { shapeBurst(at, 26, 1, [[1, 1, 1]], { spd: 2.6, up: 1.6, fwd: 1.2, s0: 0.05, s1: 0.07, g: 1.8, k: 1.6, max: 0.7, spin: 12 }); shapeBurst(at, 26, 2, [[1, 1, 1]], { spd: 2.6, up: 1.6, fwd: 1.2, s0: 0.05, s1: 0.07, g: 1.8, k: 1.6, max: 0.7, spin: 12 }); lensStick('card', me ? 5 : 4, ['#c0141c', '#151515']); SFX.riffle(); }
+  else if (id === 'k8') { shapeBurst(at, 44, 6, ['#c0141c', '#1f4fc0', '#1d8a3c', '#e8c040', '#202020'].map(HX), { spd: 2.0, up: 2.6, s0: 0.036, s1: 0.05, g: 6, k: 0.4, max: 3, spin: 16, sway: 0 }); SFX.chips(10); SFX.ding(); }
+  else if (id === 'k9') {
+    cv.style.filter = 'grayscale(1) brightness(1.5) contrast(1.2)'; setTimeout(() => { cv.style.filter = ''; }, 380 / window.LBR.SPD);
+    for (let i = 0; i < 160; i++) { const y = rnd(0, 2.4); S.parts.push({ p: [at[0] + rnd(-0.14, 0.14), at[1] + y, at[2] + rnd(-0.1, 0.1)], v: [rnd(-0.1, 0.1), -rnd(1, 3), rnd(-0.1, 0.1)], s: rnd(0.03, 0.08), c: [3, 2.4, 1.2, 1], sh: i % 3 ? 0 : 7, rot: rnd(0, 6), life: rnd(0.35, 1), add: true, nog: true }); }
+    for (let i = 0; i < 48; i++) { const a = i / 48 * 6.283; S.parts.push({ p: at.slice(), v: [Math.cos(a) * 1.8, rnd(-0.1, 0.25), Math.sin(a) * 1.8], s: 0.04, c: [2.6, 2.1, 1.1, 1], sh: 7, rot: a, life: 0.55, add: true, nog: true }); }
+    burst(at, 160, me ? [0, 0.4, 0.5] : [0, 0.8, -1], 1.4, 2.8); lensSplash(me ? 10 : 8, true);
+    setTimeout(() => { flashCol('#fff4d0', 0.75, 1000); S.flashPos = [at[0], at[1] + 1.5, at[2]]; S.flashI = 7; }, 380 / window.LBR.SPD);
+    SFX.choir(); SFX.ding();
+  } else if (id === 'k10') {
+    [150, 300].forEach((ms, j) => setTimeout(() => {
+      SFX.bang(); S.shake = Math.max(S.shake, 1 + j * 0.35); flashCol('#fff1d8', 0.55, 200); S.timeScale = 0.1; setTimeout(() => { S.timeScale = 1; }, 110 / window.LBR.SPD);
+      S.cam.fov = Math.max(20, S.cam.fov - 9);
       const p2 = V3.add(at, [rnd(-0.08, 0.08), rnd(-0.06, 0.06), 0.02]);
-      if (tgt === 'o') { burst(p2, 120, [0, 0.8, -1], 1.3, 2.6); bigSplats(-1, 2); } else { lensSplash(14, false); }
+      burst(p2, 140, me ? [0, 0.4, 0.5] : [0, 0.8, -1], 1.4, 2.8); lensSplash(me ? 8 : 6, j === 1);
+      if (!me) { bigSplats(-1, 2); addSpl(S.opp.k, 2, true); } else bigSplats(1, 2);
       S.flashPos = p2; S.flashI = 5;
     }, ms / window.LBR.SPD));
   }
@@ -2850,6 +2926,7 @@ async function fire(shooter, target) {
   return keep ? shooter : other(shooter);
 }
 async function oppDeath(shooter, dmg = 1) {
+  const KD = shooter === 'p' ? sideCos('kill', 'p') : null, th = setBT(KD);
   S.lives.o = Math.max(0, S.lives.o - dmg); renderPips();
   const s = S.spr, head = [s.x + S.opp.headX, S.opp.head - 0.05, OPP_Z + 0.03];
   s.tex = (S.opp.art && s.tex === S.opp.art.self) ? S.opp.art.selfX : S.opp.texX; s.jit = 1.3;
@@ -2860,14 +2937,14 @@ async function oppDeath(shooter, dmg = 1) {
   burst(head, 120, [0, 0.5, 1], 1.1, 1.7);
   mist(head, 26, shooter === 'p' ? [0, 0.2, 0.6] : [0, 1, 0]);
   bigSplats(-1, shooter === 'p' ? 5 : 3);
-  if (shooter === 'p') killFx(sideCos('kill', 'p'), head, 'o');
+  if (KD) killFx(KD, head, 'o');
   S.oppTremble = 0; s.tilt = 0; S.spurt = 1.5;
   // hit-stop
-  S.timeScale = 0.12; setTimeout(() => { S.timeScale = 1; }, 260 / window.LBR.SPD);
+  S.timeScale = 0.12; setTimeout(() => { S.timeScale = 1; }, th.hs / window.LBR.SPD);
   if (shooter === 'p') {
     tw(160, e => { S.spr.tint = [1 + 0.6 * (1 - e), 1, 1]; });
     lensSplash(34, false); SFX.splat();
-    const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 0.28;
+    const f = $('flash'); f.style.background = th.flash; f.style.transition = 'none'; f.style.opacity = KD ? 0.42 : 0.28;
     requestAnimationFrame(() => { f.style.transition = `opacity ${380 / window.LBR.SPD}ms`; f.style.opacity = 0; });
   } else lensSplash(6, false);
   const rs = Math.random() < 0.5 ? -1 : 1;
@@ -2900,16 +2977,17 @@ async function oppDeath(shooter, dmg = 1) {
   await rewind(() => { s.tex = S.opp.tex; s.y = 0; s.tilt = 0; s.z = OPP_Z; s.roll = 0; s.vis = true; s.tint = [1, 1, 1]; });
 }
 async function playerDeath(shooter, dmg = 1) {
+  const KD = shooter === 'o' ? sideCos('kill', 'o') : null, th = setBT(KD);
   S.lives.p = Math.max(0, S.lives.p - dmg); renderPips();
   const self = shooter === 'p';
   S.blood[S.me.k] = (S.blood[S.me.k] || 0) + 0.26; addSpl(S.me.k, 4, self); S.gunBlood = Math.min(1, S.gunBlood + (self ? 0.32 : 0.08)); bigSplats(1, 4);
   // impact: white then red, hit-stop, ringing ears, muffled world
   flashCol('#fff6e8', 1, 90);
-  setTimeout(() => flashCol('#a3000c', 0.92, 900), 90 / window.LBR.SPD);
+  setTimeout(() => flashCol(th.pflash, 0.92, 900), 90 / window.LBR.SPD);
   SFX.splat(); SFX.body(); SFX.ring(); SFX.muffle(true);
-  if (shooter === 'o') killFx(sideCos('kill', 'o'), M4.pt(curCamWorld, [0, -0.02, -0.45]), 'p');
+  if (KD) killFx(KD, M4.pt(curCamWorld, [0, -0.02, -0.45]), 'p');
   lensSplash(16, false);
-  S.hurt = 1; S.timeScale = 0.07; setTimeout(() => { S.timeScale = 1; }, 240 / window.LBR.SPD);
+  S.hurt = 1; S.timeScale = 0.07; setTimeout(() => { S.timeScale = 1; }, (th.hs - 20) / window.LBR.SPD);
   S.camLock = true; S.tremble = 0;
   const p0 = S.cam.pos.slice(), t0 = S.cam.ta.slice(), f0 = S.cam.fov, side = Math.random() < 0.5 ? -1 : 1;
   // whiplash: head snaps back
