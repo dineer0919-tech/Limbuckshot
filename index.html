@@ -93,6 +93,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="reveal"><div class="big"><span class="l" id="rl">실탄 0</span> · <span class="b" id="rb">공탄 0</span></div><div class="sub">순서는 섞여서 장전됩니다</div></div>
   <div id="bubble"></div>
   <div id="banner">돈키호테의 보급 타임!</div>
+  <div id="sayBox"><b id="sayName"></b><span id="sayTxt"></span></div>
   <div id="info"></div>
   <div id="card"><div class="rr"></div><div class="cn"></div><div class="cd"></div><div class="co"></div></div>
   <div id="choice"><button id="cMe">나</button><button class="opp" id="cOpp">상대</button><button class="cancel" id="cCancel">내려놓기</button></div>
@@ -477,6 +478,17 @@ html,body{font-family:var(--ui)}
  #start .gb-inv{grid-template-columns:repeat(3,1fr)}
  #start .topbar{top:max(10px,env(safe-area-inset-top))}
  .gc-res{padding:8vh 8px 22vh}
+}
+/* ---- in-game spoken lines ---- */
+#sayBox{position:absolute;left:50%;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 34px);transform:translateX(-50%) translateY(8px);width:max-content;max-width:min(92vw,640px);box-sizing:border-box;padding:10px 16px 11px;background:linear-gradient(rgba(16,9,8,.9),rgba(6,3,3,.94));border:1px solid #4a2a24;box-shadow:0 0 0 1px #000,0 8px 24px rgba(0,0,0,.6);font:15px/1.55 var(--ui);color:#e6d2b4;text-align:left;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:6}
+#sayBox.on{opacity:1;transform:translateX(-50%)}
+#sayName{display:inline-block;margin-right:10px;padding:1px 8px;font-size:12px;font-weight:700;color:#fff;background:#6e4a2c;vertical-align:1px}
+@media (orientation:portrait){
+ #sayBox{bottom:auto;top:58%;font-size:15px;width:92vw}
+ #hint{white-space:normal;max-width:92vw;text-align:center;line-height:1.5}
+ .bpas{max-width:74vw;gap:3px}.bp{padding:2px 6px;font-size:10px;letter-spacing:.02em}.bp i{display:none}
+ .btip{width:min(280px,80vw)}
+ #banner{top:34%;font-size:clamp(24px,8vw,40px);white-space:normal;text-align:center;width:90vw}
 }
 /* ---- gacha shop ---- */
 .gb-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
@@ -1790,6 +1802,13 @@ function renderPips() {
   $('op').innerHTML = Array.from({ length: maxL('o') }, (_, i) => `<i class="pip${i < S.lives.o ? '' : ' off'}"></i>`).join('');
 }
 function hint(t) { $('hint').textContent = t || ''; }
+let sayT = null;
+function say2(who, t, ms = 2600) {
+  const b = $('sayBox'); clearTimeout(sayT);
+  if (!t) { b.classList.remove('on'); return; }
+  $('sayName').textContent = who; $('sayName').style.background = (typeof NAMECOL !== 'undefined' && NAMECOL[who]) || '#6e4a2c'; $('sayTxt').textContent = t;
+  b.classList.add('on'); if (ms) sayT = setTimeout(() => b.classList.remove('on'), ms / window.LBR.SPD);
+}
 let bubbleT = 0;
 function say() {}
 function showCard(d, owner) { const c = $('card'); c.className = RAR[d.r].css; c.querySelector('.rr').textContent = RAR[d.r].label; c.querySelector('.cn').textContent = d.name; c.querySelector('.cd').textContent = d.desc; c.querySelector('.co').textContent = owner === 'o' ? `${S.opp.name}의 아이템` : (arguments[2] && S.idx !== undefined ? '눌러서 사용' : ''); requestAnimationFrame(() => c.classList.add('on')); }
@@ -2304,6 +2323,7 @@ function renderStatus() {
     if (S.immune[side] && !S.cuffed[side]) a.push(chip('수갑 면역'));
     if (S.candy[side] > 0) a.push(chip('사탕', 'c'));
     if (S.dmg === 2 && S.dmgOwner === side) a.push(chip('담배 · 피해 2', 'x'));
+    if (side === 'o' && S.boss && S.gCig) a.push(chip('불붙인 담배 · 다음 차례 피해 2', 'x'));
     if (side === 'p') for (let k = S.idx; k < S.shells.length; k++) if (S.pKnow[k] !== undefined) a.push(chip(`${k === S.idx ? '다음' : (k - S.idx + 1) + '번째'} ${S.pKnow[k] ? '실탄' : '공탄'}`, S.pKnow[k] ? 'l' : 'b'));
     const html = a.join(''), el = $(side === 'p' ? 'ps' : 'os');
     if (el.innerHTML !== html) el.innerHTML = html;
@@ -2728,7 +2748,6 @@ async function playerTurn() {
 const AI_NAME = { easy: '이지', normal: '노말', hard: '하드', crazy: '크레이지' };
 function aiKnown() {
   const k = S.oKnow[S.idx]; if (k !== undefined) return k;
-  if (S.boss && S.shells.length - S.idx === 1) return S.shells[S.idx];   // 노병의 감
   if (S.boss && S.gUsed) {                                                  // 벌레 팔의 각성
     const key = S.round + ':' + S.idx; S.awake = S.awake || {};
     if (S.awake[key] === undefined) S.awake[key] = RNG() < AWAKE_P;
@@ -2823,6 +2842,13 @@ async function oppItems() {
 async function oppTurn() {
   if (S.cuffed.o) return cuffSkip('o');
   if (S.boss && S.ptsd) return ptsdSkip();
+  if (S.boss && S.gCig) {
+    S.gCig = false; setCam(CAMS.oppTurn); await wait(350);
+    const mz = muzzleWorld(); SFX.sizzle(); S.dmg = 2; S.dmgOwner = 'o'; S.heatPulse = 1.0;
+    puff(mz, 22, [0.4, 0.38, 0.36, 0.3], 0.35); sparks(mz, 20, [2.2, 0.8, 0.2], 0.4);
+    bannerShow('한 대 피우고', 1500); say2('그레고르', '자, 다시 가 볼까.', 1600); bossBar(); renderStatus();
+    await wait(1400); hint('');
+  }
   S.lastUse.o = null; clockStart('o');
   setCam(CAMS.oppTurn); hint(`${S.opp.name}의 차례`);
   let target;
@@ -3179,7 +3205,7 @@ async function start(key, multi) {
   S.boss = !multi && window.LBR.mode === 'boss';
   S.me = CH[key]; S.opp = S.boss ? CH.greg : CH[key === 'heath' ? 'ish' : 'heath'];
   if (S.boss) S.diff = 'crazy';
-  Object.assign(S, { gUsed: false, shotN: 0, ptsd: false, ptsdN: 0, awake: {} });
+  Object.assign(S, { gUsed: false, shotN: 0, ptsd: false, ptsdN: 0, awake: {}, gCig: false });
   setNames();
   S.lives = { p: 5, o: S.boss ? 8 : 5 }; renderPips(); bossBar(); G.items = 0; G.selfBlank = 0;
   Object.assign(S.spr, { tex: S.opp.tex, x: 0, y: 0, z: OPP_Z, h: SPR_H, tilt: 0, roll: 0, sy: 1, vis: true, tint: [1, 1, 1] });
@@ -3777,7 +3803,7 @@ const PASSIVES = [
   { id: 's', n: '흡연자', d: '보급 때 그레고르에게 료슈의 담배와 그레고르의 라이터가 더 자주 나옵니다. 담배와 라이터가 같이 들어오면 피해 2짜리 확정 실탄을 노립니다.', st: () => '항상 발동' },
   { id: 'p', trig: true, n: '연기전쟁의 악몽', d: `탄이 ${PTSD_N}발 발사될 때마다(누가 쏘든) 기억이 도져, 그레고르는 자기 다음 차례를 한 번 건너뜁니다.`, st: () => S.ptsd ? '발작 대기 중! 그레고르의 다음 차례는 건너뜁니다.' : `다음 발작까지 ${PTSD_N - (S.shotN % PTSD_N)}발 남았습니다. 발작 타이밍을 노려 직접 쏴서 맞춰 보십시오.`, cnt: () => `${S.shotN % PTSD_N}/${PTSD_N}`, hot: () => S.ptsd || S.shotN % PTSD_N === PTSD_N - 1 },
   { id: 'a', trig: true, n: '벌레 팔의 각성', d: `G사의 발버둥으로 일어난 뒤 각성합니다. 원래도 크레이지 AI처럼 탄을 가끔 읽는데, 각성하면 그 감이 더 날카로워집니다(탄을 읽는 확률 약 60% → 약 ${Math.round((1 - 0.4 * (1 - AWAKE_P)) * 100)}%). 보급 때 아이템도 하나 더 받습니다. 발버둥 전에 최대한 깎아 두는 게 좋습니다.`, st: () => S.gUsed ? '각성 중입니다!' : '아직 잠들어 있습니다. G사의 발버둥이 발동하면 깨어납니다.', hot: () => S.gUsed },
-  { id: 'v', trig: true, n: '노병의 감', d: '탄창에 마지막 한 발만 남으면, 그레고르는 그 탄이 실탄인지 공탄인지 압니다. 마지막 한 발을 그에게 넘기지 마십시오.', st: () => S.shells.length - S.idx === 1 ? '지금 발동 중입니다!' : '마지막 한 발이 남으면 발동합니다.', hot: () => S.shells.length - S.idx === 1 && S.scene === 'game' },
+  { id: 'c', trig: true, n: '한 대 피우고', d: '연기전쟁의 악몽이 두 번 올 때마다, 그레고르는 발작 뒤에 담배에 불을 붙여 마음을 가라앉힙니다. 그다음 자기 차례에 샷건이 달아올라 첫 발사가 피해 2가 됩니다. 두 번째 발작을 터뜨릴 타이밍을 고르거나, 카론의 사탕으로 받아치십시오.', st: () => S.gCig ? '불을 붙였습니다! 다음 그레고르 차례의 첫 발사는 피해 2입니다.' : S.dmg === 2 && S.dmgOwner === 'o' ? '샷건이 달아올라 있습니다!' : S.ptsdN % 2 === 1 ? '다음 발작이 두 번째입니다. 끝나면 담배에 불을 붙입니다!' : '발작이 두 번 올 때마다 발동합니다.', hot: () => S.scene === 'game' && (!!S.gCig || (S.dmg === 2 && S.dmgOwner === 'o')), cnt: () => `${S.ptsdN % 2}/2` },
 ];
 let tipOpen = null;
 function bossBar() {
@@ -3797,7 +3823,7 @@ function drawTip() {
   tip.hidden = false; tip.innerHTML = `<h4>${esc(q.n)}</h4><p>${esc(q.d)}</p><small>${esc(q.st())}</small>`;
   tip.onpointerdown = e => e.stopPropagation(); tip.onclick = e => { e.stopPropagation(); tipOpen = null; drawTip(); };
 }
-setInterval(() => { if (S.boss && S.scene === 'game') { const h = PASSIVES.find(q => q.id === 'v').hot(); if (h !== bossBar.lastHot) { bossBar.lastHot = h; bossBar(); } } }, 500);
+setInterval(() => { if (S.boss && S.scene === 'game') { const h = PASSIVES.find(q => q.id === 'c').hot(); if (h !== bossBar.lastHot) { bossBar.lastHot = h; bossBar(); } } }, 500);
 function bannerShow(t, ms) { const bn = $('banner'); bn.textContent = t; bn.classList.add('on'); setTimeout(() => bn.classList.remove('on'), ms / window.LBR.SPD); }
 async function bossRevive(fromHud) {
   S.gUsed = true; S.lives.o = Math.max(1, S.lives.o); renderPips(); bossBar();
@@ -3807,11 +3833,11 @@ async function bossRevive(fromHud) {
   }
   setCam(CAMS.oppTurn); SFX.heart(); flashCol('#a3000c', 0.35, 700); S.shake = 0.5; s.jit = 1.2;
   bannerShow('G사의 발버둥!', 2000);
-  hint('그레고르: …아직이야. 이 정도로 나뒹굴 순 없지.');
+  say2('그레고르', '…아직이야. 이 정도로 나뒹굴 순 없지.', 2400);
   await wait(2300);
   SFX.clank(); S.shake = 0.6; s.jit = 1.4; flashCol('#3a2a10', 0.45, 600);
   bannerShow('벌레 팔의 각성', 1900);
-  hint('그레고르: 이 팔이 기억하고 있거든. 전장의 감각을.');
+  say2('그레고르', '이 팔이 기억하고 있거든. 전장의 감각을.', 2500);
   await wait(2400); hint('');
 }
 const PTSD_LINES = [
@@ -3829,11 +3855,19 @@ async function ptsdSkip() {
   bannerShow('연기전쟁의 악몽', 1800);
   let li; do { li = Math.floor(Math.random() * PTSD_LINES.length); } while (PTSD_LINES.length > 1 && li === S.ptsdLast);
   S.ptsdLast = li;
-  hint('그레고르: ' + PTSD_LINES[li]);
+  say2('그레고르', PTSD_LINES[li], 3300);
   for (let i = 0; i < 6; i++) { await wait(500); SFX.heart(); s.jit = 0.4; }
   await wait(600);
   S.oppTremble = 0; setPose('idle'); hint(''); B.lampGoal = 1;
-  await wait(300);
+  await wait(250);
+  // 한 대 피우고: every second fit he calms himself down with a cigarette — his next shot hits for 2
+  if (S.ptsdN % 2 === 0) {
+  S.gCig = true; SFX.flick(); await wait(250);
+  const mo = mouthPos('o'); sparks(mo, 10, [2.2, 1, 0.3], 0.25); SFX.breath && SFX.breath();
+  await wait(450); puff(V3.add(mo, [0, 0.02, 0.04]), 18, [0.34, 0.32, 0.3, 0.32], 0.3);
+  say2('그레고르', '…후우. 한 대만 피우자.', 1700); bossBar(); renderStatus();
+  await wait(1500);
+  }
   return 'p';
 }
 // ---------- intro cutscene ----------
