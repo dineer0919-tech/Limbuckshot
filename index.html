@@ -393,7 +393,7 @@ html,body{font-family:var(--ui)}
 @keyframes lbIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 .lb-row .nm{flex:1;min-width:0;font:700 14px var(--ui);letter-spacing:.06em;color:#d8c6aa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb-row .st{font:11px var(--ui);letter-spacing:.08em;color:#6fae7a}
-.lb-row .st.busy{color:#c9a35e}.lb-row .st.game{color:#c46a5e}
+.lb-row .st.busy{color:#c9a35e}.lb-row .st.game,.lb-row .st.play{color:#c46a5e}
 .lb-row button{padding:6px 12px;font:700 12px var(--ui);letter-spacing:.14em;color:#e6d2b4;background:rgba(90,16,12,.5);border:1px solid #6e2a22;cursor:pointer}
 .lb-row button:hover{background:#8e1a16;border-color:#c0261d;color:#fff}
 .lb-row button:disabled{opacity:.35;cursor:default;background:rgba(0,0,0,.3);border-color:#3d2a26}
@@ -5631,7 +5631,7 @@ async function showPage(name, instant) {
   curPage = name; pageBusy = false;
   $('joinRow').hidden = true; pageHook(name);
 }
-function pageHook(name) { if (name === 'ach') drawAch(); if (name === 'shop') drawShop(); if (name === 'online') lobbyEnter(); else if (!(S.multi && S.scene === 'game')) lobbyExit(); }
+function pageHook(name) { if (name === 'ach') drawAch(); if (name === 'shop') drawShop(); if (name === 'online') { if (Lobby.on) lbRender(); else lobbyEnter(); } }
 function menuShow(panel) { showPage('main', true); }
 const TITLE = { want: false, ready: false, done: false };
 function titleGo() {
@@ -5642,6 +5642,7 @@ function titleGo() {
   bgm('lobby', 2000); SFX.rack && SFX.rack();
   const tl = $('title'); tl.classList.add('gone'); setTimeout(() => { tl.hidden = true; }, 900);
   $('start').hidden = false; $('start').classList.add('menuOn');
+  setTimeout(() => { try { lobbyEnter(); } catch (e) { } }, 600);   // be visible to everyone while the game is open
 }
 $('title').addEventListener('click', titleGo);
 addEventListener('keydown', () => { if (!$('title').hidden) titleGo(); });
@@ -5953,14 +5954,14 @@ const LocalLobby = { // BroadcastChannel version for ?net=local tests
 };
 const Lobby = Net === LocalNet ? LocalLobby : FireLobby;
 Lobby.st = 'idle';
-const ST_TXT = { idle: '대기 중', busy: '매칭 중', game: '대전 중' };
+const ST_TXT = { idle: '대기 중', busy: '매칭 중', game: '대전 중', play: '게임 중' };
 function lbRender() {
   if (!Lobby.on) return;
   const us = Lobby.users().sort((a, b) => (a.st === 'idle' ? 0 : 1) - (b.st === 'idle' ? 0 : 1) || a.n.localeCompare(b.n));
   $('lbCnt').textContent = (us.length + 1) + '명';
   const box = $('lbList'), keep = {};
   for (const el of [...box.children]) { if (el.dataset.id) keep[el.dataset.id] = el; else el.remove(); }
-  if (!us.length) { for (const k in keep) keep[k].remove(); const p = document.createElement('p'); p.className = 'lb-empty'; p.textContent = '지금은 나 말고 접속한 관리자가 없습니다. 이 화면을 켜 두면 들어오는 사람이 바로 보입니다.'; box.appendChild(p); return; }
+  if (!us.length) { for (const k in keep) keep[k].remove(); const p = document.createElement('p'); p.className = 'lb-empty'; p.textContent = '지금은 나 말고 접속한 관리자가 없습니다. 게임을 켜 두기만 해도 새로 들어오는 사람이 바로 보입니다.'; box.appendChild(p); return; }
   for (const u of us) {
     let el = keep[u.id]; delete keep[u.id];
     if (!el) {
@@ -5976,7 +5977,12 @@ function lbRender() {
   }
   for (const k in keep) keep[k].remove();
 }
-function lbState() { return S.multi && S.scene === 'game' ? 'game' : (!$('room').hidden || !$('inv').hidden && INV.cur && INV.cur.acc ? 'busy' : 'idle'); }
+function lbState() {
+  if (S.multi && S.scene === 'game') return 'game';                       // online match
+  if (!$('room').hidden || (INV.cur && INV.cur.acc)) return 'busy';        // matching / connecting
+  if ($('start').hidden && $('who').hidden) return 'play';                // offline game, story, boss fight
+  return 'idle';
+}
 let lbWatch = null;
 async function lobbyEnter() {
   if (Lobby.on) return; Lobby.on = true; Lobby.st = lbState();
