@@ -103,12 +103,23 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="choice"><button id="cMe">나</button><button class="opp" id="cOpp">상대</button><button class="cancel" id="cCancel">내려놓기</button></div>
   <div id="hint"></div>
   <div id="tmr"></div>
+  <div id="specCnt" hidden></div>
+  <div id="specBar" hidden><span id="specWho"></span><button id="specSwap">시점 전환</button><button id="specExit">나가기</button></div>
+  <div id="specWait" hidden><b>관전 준비 중</b><small>지금까지 진행된 판을 따라잡는 중…</small></div>
   <div id="lbox"><i></i><i></i></div>
   <div id="cap"></div>
   <div id="vn"><button id="vnSkip">SKIP ▸▸</button><div id="vnBox"><div id="vnName" hidden></div><div id="vnText"></div><div id="vnNext">▼</div></div></div>
 </div>
 
 <style>
+#specCnt{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 34px);left:50%;transform:translateX(-50%);font:700 12px var(--ui);color:#cdbca4;background:rgba(12,6,6,.72);border:1px solid #4a2a24;padding:3px 10px;z-index:7;pointer-events:none}
+#specBar{pointer-events:auto;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;background:rgba(10,6,6,.86);border:1px solid #6a2a22;box-shadow:0 6px 20px rgba(0,0,0,.6);font:12px var(--ui);color:#d8c8ae;white-space:nowrap}
+#specBar b{color:#ff5a4a;letter-spacing:.08em}#specBar b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff3a2a;margin-right:6px;vertical-align:1px;animation:specDot 1.2s infinite}
+#specBar button{font:700 12px var(--ui);color:#efe6d8;background:#2a1412;border:1px solid #6a2a22;padding:5px 10px;cursor:pointer}#specBar button:active{transform:scale(.95)}
+@keyframes specDot{50%{opacity:.25}}
+#specWait{position:fixed;inset:0;z-index:30;background:#070404;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#efe6d8;font:700 18px var(--ui);letter-spacing:.12em}#specWait small{font:12px var(--ui);color:#9c8a74;letter-spacing:.04em}
+#specWait[hidden],#specBar[hidden],#specCnt[hidden]{display:none}
+.lb-row button.spec{border-color:#4c8dff;color:#bcd4ff}
 #tmr{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font:700 15px 'Nanum Gothic Coding',monospace;letter-spacing:.12em;color:#cdbca4;background:rgba(12,6,6,.72);border:1px solid #4a2a24;padding:4px 12px;display:none;pointer-events:none}
 #tmr.on{display:block}#tmr.warn{color:#ff5a45;border-color:#a3261b;animation:tmrb .5s steps(2) infinite}
 @keyframes tmrb{50%{opacity:.45}}
@@ -2746,7 +2757,8 @@ const FX = {
     let target;
     if (side === 'p') {
       setCam({ pos: [0, 1.75, 0.95], ta: [0, TOP, -0.42], fov: 62 }); hint('빼앗을 상대 아이템을 누르세요');
-      clockRun(true); target = await new Promise(r => { stealRes = r; if (window.LBR.auto) setTimeout(() => { if (stealRes) { stealRes = null; r(pool[0]); } }, 300); });
+      if (S.spec) { const m = await nextMine(); target = pool.find(i => i.slot === m.slot) || pool[0]; } else {
+      clockRun(true); target = await new Promise(r => { stealRes = r; if (window.LBR.auto) setTimeout(() => { if (stealRes) { stealRes = null; r(pool[0]); } }, 300); }); }
       clockRun(false); hint(''); sendMove({ t: 'steal', slot: target.slot });
     } else if (S.multi) {
       hint(`${S.opp.name}이(가) 빼앗을 아이템을 고르는 중…`);
@@ -2817,7 +2829,15 @@ async function playerTurn() {
       setCam(CAMS.idle); S.lookScale = 1; S.glowOn = true;
       const mine = S.items.some(i => i.owner === 'p' && i.slot >= 0);
       hint(mine ? '아이템을 눌러 쓰거나, 샷건을 집으세요' : '가운데 샷건을 눌러 집으세요');
-      clockRun(true); const act = await new Promise(r => { actRes = r; if (window.LBR.auto) setTimeout(() => { if (actRes) { actRes = null; const a = window.LBR.autoUse && S.items.find(i => i.owner === 'p' && i.slot >= 0 && !validate('p', i)); r(a ? { item: a } : { gun: true }); } }, 300); });
+      let act;
+      if (S.spec) {
+        hint(`${specName('p')}의 차례 · 고민 중…`);
+        const m = await nextMine();
+        if (m.t === 'use') { const it = S.items.find(i => i.owner === 'p' && i.slot === m.slot); if (!it) continue; act = { item: it }; }
+        else { S.specShot = m; act = { gun: true }; }
+      } else {
+      clockRun(true); act = await new Promise(r => { actRes = r; if (window.LBR.auto) setTimeout(() => { if (actRes) { actRes = null; const a = window.LBR.autoUse && S.items.find(i => i.owner === 'p' && i.slot >= 0 && !validate('p', i)); r(a ? { item: a } : { gun: true }); } }, 300); });
+      }
       clockRun(false); S.glowOn = false; hint('');
       if (act.gun) break;
       if (!validate('p', act.item)) sendMove({ t: 'use', slot: act.item.slot });
@@ -2827,8 +2847,9 @@ async function playerTurn() {
     }
     SFX.rack(); setCam(CAMS.hold); S.lookScale = 0.6;
     await moveGun(P_HOLD(), 650, E.out);
-    $('choice').classList.add('on'); hint('누구를 쏠까요?');
-    clockRun(true); who = await new Promise(r => { choiceRes = r; if (window.LBR.auto) setTimeout(() => { if (choiceRes) { choiceRes = null; r(window.LBR.auto); } }, 300); });
+    if (S.spec) hint(`${specName('p')}이(가) 샷건을 들었다…`); else { $('choice').classList.add('on'); hint('누구를 쏠까요?'); }
+    if (S.spec) { await wait(500); who = S.specShot && S.specShot.target === 'self' ? 'me' : 'opp'; } else {
+    clockRun(true); who = await new Promise(r => { choiceRes = r; if (window.LBR.auto) setTimeout(() => { if (choiceRes) { choiceRes = null; r(window.LBR.auto); } }, 300); }); }
     clockRun(false); $('choice').classList.remove('on'); hint('');
     if (who !== 'cancel') { sendMove({ t: 'shoot', target: who === 'me' ? 'self' : 'other' }); break; }
     SFX.load(); await moveGun(poseTable(), 550); SFX.thunk();
@@ -3289,7 +3310,7 @@ async function farm(owner, box, list) {
   SFX.creak(); await tw(450, e => { box.open = 1.95 * e; }, E.out);
   for (let k = 0; k < list.length; k++) {
     hint(`상자를 눌러 아이템 꺼내기 (${k + 1}/${list.length})`);
-    await new Promise(r => { itemRes = r; if (window.LBR.auto) setTimeout(() => { if (itemRes) { itemRes = null; r(); } }, 250); });
+    await new Promise(r => { itemRes = r; if (S.spec) setTimeout(() => { if (itemRes) { itemRes = null; r(); } }, 420); if (window.LBR.auto) setTimeout(() => { if (itemRes) { itemRes = null; r(); } }, 250); });
     hint('');
     const d = list[k], it = { d, owner, slot: -1, p: [box.p[0], TOP + 0.05, box.p[2]], ry: 0, rx: 0, sc: 0.3, vis: true, hover: true };
     S.items.push(it); SFX.pop(d.r);
@@ -3359,6 +3380,13 @@ async function loop() {
   $('endS').textContent = S.multi ? (win ? `${S.multi.oppName || '상대'} 님을 이겼습니다!` : `${S.multi.oppName || '상대'} 님에게 졌습니다.`) : !story ? (win ? `AI ${AI_NAME[S.diff] || ''}의 ${op.name}${((op.name.charCodeAt(op.name.length - 1) - 0xAC00) % 28) ? '을' : '를'} 쓰러뜨렸습니다!` : `AI ${AI_NAME[S.diff] || ''}에게 졌습니다.`) : win ? `${me.name} 엔딩을 보았습니다.` : `${me.name}의 목숨이 다했습니다. 단테도 이번엔 어쩔 수 없었어요.`;
   if (S.boss) $('endS').textContent = win ? '연기전쟁의 노병, 그레고르를 쓰러뜨렸습니다!' : '그레고르에게 졌습니다… 노병은 아직 건재합니다.';
   if (S.lei) $('endS').textContent = win ? '삽시호, 뇌횡을 쓰러뜨렸습니다!' : '뇌횡에게 졌습니다… 호랑이는 아직 판 위에 있습니다.';
+  if (S.spec) {
+    specFF(false);
+    $('endT').textContent = `${specName(win ? 'p' : 'o')} 승리`; $('endT').className = 'win'; $('endS').textContent = `관전한 판이 끝났습니다. ${specName('p')} vs ${specName('o')}`;
+    $('endR').innerHTML = ''; $('endA').innerHTML = ''; $('again').textContent = '메뉴로'; S.over = true; $('specBar').hidden = true;
+    setTimeout(() => { try { S.multi.net.leave(); } catch (e) { } }, 800);
+    await shellTransition(() => { $('end').hidden = false; }); setTimeout(() => bgm('lobby', 2000), 300); return;
+  }
   giveReward(win);
   const newA = recordGame(win);
   $('endA').innerHTML = newA.length ? newA.map(a => `<div>🏆 업적 달성 · ${esc(a.n)}</div>`).join('') + '<small>로비의 업적 메뉴에서 보상을 받으십시오.</small>' : '';
@@ -3368,12 +3396,15 @@ async function loop() {
 }
 function setNames() {
   const M = S.multi;
+  if (M && M.spec) { const pr = M.role, or = pr === 'host' ? 'guest' : 'host', ti = r => titleOf(M.tis[r]) ? M.tis[r] : 'rookie';
+    $('pn').innerHTML = `${nkHtml(M.names[pr] || '플레이어', ti(pr))}${tbHtml(ti(pr))}<small>${S.me.name}</small>`;
+    $('on').innerHTML = `<small>${S.opp.name}</small>${tbHtml(ti(or))}${nkHtml(M.names[or] || '플레이어', ti(or))}`; specHud(); return; }
   $('pn').innerHTML = M ? `${nkHtml(myName(), myTitle())}${tbHtml(myTitle())}<small>${S.me.name}</small>` : `나<small>${S.me.name}</small>`;
   if (M) $('on').innerHTML = `<small>${S.opp.name}</small>${M.oppTi ? tbHtml(M.oppTi) : ''}${nkHtml(M.oppName || '상대 플레이어', M.oppTi)}`;
   else $('on').textContent = S.opp.name + ((S.boss || S.lei) ? ' · 특별 도전' : S.diff && window.LBR.mode === 'ai' ? ' · AI ' + AI_NAME[S.diff] : '');
 }
 async function start(key, multi) {
-  S.multi = multi || null; RNG = multi ? mulberry32(multi.seed) : Math.random; S.diff = multi ? 'normal' : (window.LBR.diff || 'normal'); S.cheat = {}; S.scene = 'game'; $('who').hidden = true; $('lbox').classList.remove('on'); $('vn').classList.remove('on'); S.hurt = 0;
+  S.multi = multi || null; S.spec = !!(multi && multi.spec); RNG = multi ? mulberry32(multi.seed) : Math.random; S.diff = multi ? 'normal' : (window.LBR.diff || 'normal'); S.cheat = {}; S.scene = 'game'; $('who').hidden = true; $('lbox').classList.remove('on'); $('vn').classList.remove('on'); S.hurt = 0;
   audioInit();
   S.boss = !multi && window.LBR.mode === 'boss';
   S.lei = !multi && window.LBR.mode === 'lei';
@@ -5251,6 +5282,7 @@ function myLoadout() { const o = {}; for (const c of COS_CATS) { const x = myCos
 function sideCos(cat, side) {
   if (S.scene !== 'game') return myCos(cat);
   const M = S.multi;
+  if (M && M.spec) { const sk = M.sk || {}, mine = sk[M.role] || {}, oth = sk[M.role === 'host' ? 'guest' : 'host'] || {}; return cosOf(cat, (cat === 'gun' || cat === 'table') ? (sk.host || {})[cat] : side === 'p' ? mine[cat] : oth[cat]); }
   if (cat === 'gun' || cat === 'table') return M && M.role === 'guest' ? cosOf(cat, M.oppSk && M.oppSk[cat]) : myCos(cat);
   if (side === 'p') return myCos(cat);
   return M ? cosOf(cat, M.oppSk && M.oppSk[cat]) : null;
@@ -5857,10 +5889,11 @@ function drawClock() {
   const show = S.multi && CLK.run && !S.over;
   el.classList.toggle('on', !!show); if (!show) return;
   const t = Math.max(0, Math.ceil(CLK.left));
-  el.textContent = (CLK.side === 'p' ? '내 턴 ' : '상대 턴 ') + t + '초';
+  el.textContent = (S.spec ? specName(CLK.side) + ' ' : CLK.side === 'p' ? '내 턴 ' : '상대 턴 ') + t + '초';
   el.classList.toggle('warn', t <= 10);
 }
 function clockExpire() {
+  if (S.spec) return;
   if (stealRes) { const pool = S.items.filter(i => i.owner === 'o' && i.slot >= 0); const r = stealRes; stealRes = null; r(pool[0]); info('시간 초과 · 아무 아이템이나 빼앗았다', 'l', 1600); }
   else if (actRes) { const r = actRes; actRes = null; r({ gun: true }); info('시간 초과 · 샷건을 집었다', 'l', 1600); }
   else if (choiceRes) { const r = choiceRes; choiceRes = null; r(Math.random() < 0.5 ? 'me' : 'opp'); info('시간 초과 · 손이 멋대로 움직였다', 'l', 1600); }
@@ -5869,11 +5902,12 @@ setInterval(() => {
   if (!S.multi || !CLK.run || S.over) { drawClock(); return; }
   const now = performance.now(); CLK.left -= (now - CLK.last) / 1000; CLK.last = now; drawClock();
   if (CLK.side === 'p' && CLK.left <= 0) clockExpire();
-  if (CLK.side === 'o' && CLK.left <= -20 && Net.onLeft) { Net.onLeft(); $('endT').textContent = '응답 없음'; $('endS').textContent = '상대가 너무 오래 응답하지 않아 게임을 끝냈어요.'; }
+  if (!S.spec && CLK.side === 'o' && CLK.left <= -20 && Net.onLeft) { Net.onLeft(); $('endT').textContent = '응답 없음'; $('endS').textContent = '상대가 너무 오래 응답하지 않아 게임을 끝냈어요.'; }
 }, 250);
 // 두 화면의 연출 길이가 달라도(죽는 쪽 연출이 더 김) 여기서 서로 기다렸다가 같이 출발
 async function syncPoint() {
   const M = S.multi; if (!M || S.over) return;
+  if (M.spec) { await specSync(); return; }
   sendMove({ t: 'sync' });
   let shown = false; const tm = setTimeout(() => { shown = true; hint('상대를 기다리는 중…'); }, 400);
   for (;;) {
@@ -5883,24 +5917,41 @@ async function syncPoint() {
   }
   clearTimeout(tm); if (shown) hint('');
 }
-function sendMove(m) { if (S.multi && S.multi.net) S.multi.net.send(m); }
+function sendMove(m) { if (S.multi && S.multi.net && !S.multi.spec) S.multi.net.send(m); }
 const LocalNet = { // two tabs of the same browser (?net=local) — for testing without Firebase
-  async host() { this.role = 'host'; this.code = genCode(); this.seed = (Math.random() * 2 ** 31) | 0; this.ch = new BroadcastChannel('lbr-' + this.code); this.ch.onmessage = e => this.recv(e.data); return { code: this.code, seed: this.seed }; },
+  async host() { this.role = 'host'; this.log = []; this.mySeq = 0; this.specs = {}; this.code = genCode(); this.seed = (Math.random() * 2 ** 31) | 0; this.ch = new BroadcastChannel('lbr-' + this.code); this.ch.onmessage = e => this.recv(e.data); return { code: this.code, seed: this.seed }; },
   waitGuest() { return new Promise(r => { this._joined = r; }); },
   join(code) {
-    this.role = 'guest'; this.ch = new BroadcastChannel('lbr-' + code); this.ch.onmessage = e => this.recv(e.data);
+    this.role = 'guest'; this.code = code; this.log = []; this.mySeq = 0; this.specs = {}; this.ch = new BroadcastChannel('lbr-' + code); this.ch.onmessage = e => this.recv(e.data);
     return new Promise((res, rej) => { this._welcome = res; this.ch.postMessage({ k: 'join', name: myName(), ti: myTitle(), sk: myLoadout() }); setTimeout(() => rej(new Error('방을 찾을 수 없어요')), 4000); });
   },
   recv(d) {
-    if (d.k === 'join' && this.role === 'host' && !this.taken) { this.taken = true; d.sk && this.onSkin && this.onSkin(d.sk); d.ti && this.onTitle && this.onTitle(d.ti); d.name && this.onName && this.onName(d.name); this.ch.postMessage({ k: 'welcome', seed: this.seed, name: myName(), ti: myTitle(), sk: myLoadout() }); this._joined && this._joined(); }
+    if (d.k === 'join' && this.role === 'host' && !this.taken) { this.taken = true; this.oppN = d.name; this.oppT = d.ti; this.oppS = d.sk; d.sk && this.onSkin && this.onSkin(d.sk); d.ti && this.onTitle && this.onTitle(d.ti); d.name && this.onName && this.onName(d.name); this.ch.postMessage({ k: 'welcome', seed: this.seed, name: myName(), ti: myTitle(), sk: myLoadout() }); this._joined && this._joined(); }
     else if (d.k === 'welcome' && this.role === 'guest' && this._welcome) { const w = this._welcome; this._welcome = null; d.sk && this.onSkin && this.onSkin(d.sk); d.ti && this.onTitle && this.onTitle(d.ti); d.name && this.onName && this.onName(d.name); w({ seed: d.seed }); }
-    else if (d.k === 'move' && d.m.by !== this.role) this.onMove && this.onMove(d.m);
+    else if (this.role === 'spec') { this.specRecv(d); return; }
+    else if (d.k === 'move' && d.m.by !== this.role) { this.log && this.log.push(d.m); this.onMove && this.onMove(d.m); }
     else if (d.k === 'emo' && d.by !== this.role) this.onEmo && this.onEmo(d.id);
     else if (d.k === 'bye') this.onLeft && this.onLeft();
+    else if (d.k === 'spec_hello' && this.role === 'host') this.ch.postMessage({ k: 'spec_state', to: d.from, seed: this.seed, log: this.log, names: { host: myName(), guest: this.oppN || '' }, tis: { host: myTitle(), guest: this.oppT || 'rookie' }, sk: { host: myLoadout(), guest: this.oppS || {} } });
+    else if (d.k === 'spec_hb') { this.specs[d.from] = Date.now(); this.specTick(); }
+    else if (d.k === 'spec_bye') { delete this.specs[d.from]; this.specTick(); }
   },
-  send(m) { this.ch.postMessage({ k: 'move', m: Object.assign({ by: this.role }, m) }); },
+  send(m) { const mm = Object.assign({ by: this.role, q: ++this.mySeq }, m); this.log && this.log.push(mm); this.ch.postMessage({ k: 'move', m: mm }); },
   sendEmo(id) { this.ch && this.ch.postMessage({ k: 'emo', by: this.role, id }); },
-  leave() { try { this.ch && this.ch.postMessage({ k: 'bye' }); this.ch && this.ch.close(); this.ch = null; } catch (e) { } },
+  specTick() { const t = Date.now(); for (const k in this.specs) if (t - this.specs[k] > 6000) delete this.specs[k]; this.onSpec && this.onSpec(Object.keys(this.specs).length); },
+  spectate(code) {
+    this.role = 'spec'; this.code = code; this.pend = []; this.ch = new BroadcastChannel('lbr-' + code); this.ch.onmessage = e => this.recv(e.data); this.seen = {};
+    clearInterval(this.shb); this.shb = setInterval(() => { this.ch && this.ch.postMessage({ k: 'spec_hb', from: LB_ID }); }, 2000);
+    return new Promise((res, rej) => { this._spec = res; this.ch.postMessage({ k: 'spec_hello', from: LB_ID }); this.ch.postMessage({ k: 'spec_hb', from: LB_ID }); setTimeout(() => { if (this._spec) { this._spec = null; rej(new Error('그 판을 찾을 수 없어요. 이미 끝났을 수도 있어요.')); } }, 4000); });
+  },
+  specRecv(d) {
+    const mv = m => { const key = m.by + ':' + m.q; if (this.seen[key]) return; this.seen[key] = 1; this.onMove && this.onMove(m); };
+    if (d.k === 'spec_state' && d.to === LB_ID && this._spec) { const r = this._spec; this._spec = null; r({ seed: d.seed, names: d.names, tis: d.tis, sk: d.sk }); for (const m of d.log) mv(m); for (const m of this.pend || []) mv(m); this.pend = []; }
+    else if (d.k === 'move') { if (this._spec) (this.pend = this.pend || []).push(d.m); else mv(d.m); }
+    else if (d.k === 'emo') this.onEmoBy && this.onEmoBy(d.by, d.id);
+    else if (d.k === 'bye') this.onGone && this.onGone();
+  },
+  leave() { try { clearInterval(this.shb); if (this.role === 'spec') this.ch && this.ch.postMessage({ k: 'spec_bye', from: LB_ID }); else this.ch && this.ch.postMessage({ k: 'bye' }); this.ch && this.ch.close(); this.ch = null; } catch (e) { } },
   async mmPost(code) {
     this.mmId = Math.random().toString(36).slice(2);
     let cur = null; try { cur = JSON.parse(localStorage.getItem('lbr_mm') || 'null'); } catch (e) { }
@@ -5927,7 +5978,7 @@ const FireNet = {
     for (let i = 0; i < 8 && !code; i++) {
       const c = genCode(), ref = this.db.ref('rooms/' + c);
       let r; try { r = await ref.transaction(cur => cur ? undefined : { status: 'wait', seed, t: firebase.database.ServerValue.TIMESTAMP }); } catch (e) { throw fbErr(e); }
-      if (r.committed) { code = c; this.ref = ref; }
+      if (r.committed) { code = c; this.ref = ref; this.code = c; }
     }
     if (!code) throw new Error('방을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     this.ref.onDisconnect().remove();
@@ -5946,7 +5997,7 @@ const FireNet = {
     const v = r.snapshot.val();
     if (!v) throw new Error('방을 찾을 수 없어요. 코드를 다시 확인해 주세요.');
     if (!r.committed || v.status !== 'play') throw new Error('이미 시작한 방이에요.');
-    this.ref = ref;
+    this.ref = ref; this.code = code;
     ref.child('presence/guest').onDisconnect().remove(); ref.child('presence/guest').set(true);
     this.listen();
     return { seed: r.snapshot.val().seed };
@@ -5960,6 +6011,20 @@ const FireNet = {
     this.ref.child('tis/' + other).on('value', s => { const v = s.val(); if (v && this.onTitle) this.onTitle(String(v)); });
     this.ref.child('names/' + other).on('value', s => { const v = s.val(); if (v) this.onName && this.onName(String(v).slice(0, 10)); });
     this.ref.child('presence/' + other).on('value', s => { if (s.exists()) seen = true; else if (seen) this.onLeft && this.onLeft(); });
+    this.ref.child('spec').on('value', s => { this.onSpec && this.onSpec(s.numChildren()); });
+  },
+  async spectate(code) {
+    await this.init(); const ref = this.db.ref('rooms/' + code);
+    let v; try { v = (await ref.once('value')).val(); } catch (e) { throw fbErr(e); }
+    if (!v || v.status !== 'play' || !v.presence || !v.presence.host) throw new Error('그 판을 찾을 수 없어요. 이미 끝났을 수도 있어요.');
+    this.ref = ref; this.role = 'spec'; this.code = code;
+    const me = ref.child('spec/' + LB_ID); me.onDisconnect().remove(); me.set(true).catch(() => { }); this.specRef = me;
+    ref.child('moves').on('child_added', s => { const m = s.val(); if (m) this.onMove && this.onMove(m); });
+    for (const r of ['host', 'guest']) {
+      let seen = -1; ref.child('emo/' + r).on('value', s => { const e = s.val(); if (seen < 0) { seen = e ? (e.n || 0) : 0; return; } if (e && (e.n || 0) > seen) { seen = e.n; this.onEmoBy && this.onEmoBy(r, e.id); } });
+      let was = false; ref.child('presence/' + r).on('value', s => { if (s.exists()) was = true; else if (was) this.onGone && this.onGone(); });
+    }
+    return { seed: v.seed, names: v.names || {}, tis: v.tis || {}, sk: v.sk || {} };
   },
   send(m) { this.ref.child('moves').push(Object.assign({ by: this.role }, m)); },
   // ---- quick match: one waiting slot at mm/waiting ----
@@ -5981,9 +6046,53 @@ const FireNet = {
     try { ref.onDisconnect().cancel(); } catch (e) { }
     ref.transaction(cur => cur === null ? null : (cur.id === this.mmId ? null : cur)).catch(() => { });
   },
-  leave() { try { if (!this.ref) return; const r = this.ref; this.ref = null; try { r.onDisconnect().cancel(); r.child('presence/' + this.role).onDisconnect().cancel(); } catch (e) { } r.child('presence/' + this.role).remove(); if (this.role === 'host') r.remove(); r.off(); r.child('status').off(); r.child('moves').off(); r.child('presence/host').off(); r.child('presence/guest').off(); r.child('names/host').off(); r.child('names/guest').off(); r.child('tis/host').off(); r.child('tis/guest').off(); r.child('sk/host').off(); r.child('sk/guest').off(); r.child('emo/host').off(); r.child('emo/guest').off(); } catch (e) { } },
+  leave() { try { if (!this.ref) return; const r = this.ref; this.ref = null; if (this.role === 'spec') { try { this.specRef.onDisconnect().cancel(); this.specRef.remove(); } catch (e) { } r.child('moves').off(); for (const x of ['host', 'guest']) { r.child('emo/' + x).off(); r.child('presence/' + x).off(); } return; } try { r.onDisconnect().cancel(); r.child('presence/' + this.role).onDisconnect().cancel(); } catch (e) { } r.child('presence/' + this.role).remove(); if (this.role === 'host') r.remove(); r.off(); r.child('status').off(); r.child('moves').off(); r.child('presence/host').off(); r.child('presence/guest').off(); r.child('names/host').off(); r.child('names/guest').off(); r.child('tis/host').off(); r.child('tis/guest').off(); r.child('sk/host').off(); r.child('sk/guest').off(); r.child('emo/host').off(); r.child('emo/guest').off(); } catch (e) { } },
 };
 const Net = /[?&]net=local/.test(location.search) ? LocalNet : FireNet;
+// ================= spectator =================
+function specName(side) { const M = S.multi; if (!M || !M.spec) return side === 'p' ? '나' : '상대'; const r = side === 'p' ? M.role : (M.role === 'host' ? 'guest' : 'host'); return M.names[r] || (r === 'host' ? '방장' : '도전자'); }
+function specFF(on) {
+  const M = S.multi; if (!M || !M.spec || M.ff === on) return; M.ff = on;
+  window.LBR.SPD = on ? 14 : 1; $('specWait').hidden = !on;
+  try { if (master) master.gain.value = on ? 0 : 0.8; } catch (e) { }
+}
+function specTake(q, w) { const M = S.multi; if (q.length) return Promise.resolve(q.shift()); specFF(false); return new Promise(r => w.push(r)); }
+function nextMine() { const M = S.multi; if (M.pq.length) return Promise.resolve(M.pq.shift()); specFF(false); clockRun(true); return new Promise(r => M.pw.push(m => { clockRun(false); r(m); })); }
+async function specSync() {
+  const M = S.multi;
+  for (const [q, w] of [[M.pq, M.pw], [M.queue, M.waiters]]) {
+    const m = await specTake(q, w); if (m.t !== 'sync') { q.unshift(m); console.warn('spec sync: unexpected', m); }
+  }
+}
+function makeSpec(side) {
+  const M = { role: side, spec: true, seed: 0, queue: [], waiters: [], pq: [], pw: [], net: Net, names: {}, tis: {}, sk: {}, ff: true };
+  Net.onMove = m => { if (m.by === M.role) { if (M.pw.length) M.pw.shift()(m); else M.pq.push(m); } else { if (M.waiters.length) M.waiters.shift()(m); else M.queue.push(m); } };
+  Net.onEmoBy = (by, id) => { if (S.multi === M && S.scene === 'game' && !M.ff && emoOf(id)) emoShow(by === M.role ? 'p' : 'o', id); };
+  Net.onGone = () => { if (S.multi !== M || S.over) return; M.gone = true;
+    clearInterval(M.goneT); let idle = 0; M.goneT = setInterval(() => { if (S.over || S.multi !== M) { clearInterval(M.goneT); return; } if (M.queue.length || M.pq.length || !(M.waiters.length || M.pw.length)) { idle = 0; return; } if (++idle < 4) return; clearInterval(M.goneT); S.over = true; specFF(false); $('specBar').hidden = true;
+      $('endT').textContent = '관전 종료'; $('endT').className = 'lose'; $('endS').textContent = '플레이어가 나가서 대전이 중단되었습니다.'; $('endR').innerHTML = ''; $('endA').innerHTML = ''; $('again').textContent = '메뉴로'; $('end').hidden = false; }, 1000); };
+  Net.onSkin = Net.onTitle = Net.onName = Net.onLeft = Net.onEmo = null;
+  return M;
+}
+function specHud() { const M = S.multi; if (!M || !M.spec) return; $('specBar').hidden = false; $('specWho').innerHTML = `<b>관전 중</b> · ${esc(specName('p'))} 시점`; }
+function specCnt() { const M = S.multi, el = $('specCnt'); if (!el) return; const n = M && !M.spec && S.scene === 'game' && !S.over ? (M.specN || 0) : 0; el.hidden = !n; el.textContent = `👁 관전 ${n}명`; }
+setInterval(specCnt, 1000);
+let specBusy = false;
+async function specGo(code, side) {
+  if (specBusy || trBusy) return; specBusy = true; audioInit(); mnote('');
+  const M = makeSpec(side);
+  try {
+    showRoom(code, '관전 연결 중…', '관전');
+    const st = await Net.spectate(code);
+    M.seed = st.seed; M.names = st.names || {}; M.tis = st.tis || {}; M.sk = { host: cleanLoadout(st.sk && st.sk.host), guest: cleanLoadout(st.sk && st.sk.guest) }; M.code = code;
+    $('room').hidden = true; specBusy = false;
+    window.LBR.SPD = 14; $('specWait').hidden = false; try { if (master) master.gain.value = 0; } catch (e) { }
+    shellTransition(() => start(side === 'host' ? 'heath' : 'ish', M));
+  } catch (e) { specBusy = false; try { Net.leave(); } catch (er) { } $('room').hidden = true; mnote(e.message); }
+}
+$('specSwap').onclick = () => { const M = S.multi; if (!M || !M.spec) return; try { sessionStorage.setItem('lbr_spec', JSON.stringify({ code: M.code, side: M.role === 'host' ? 'guest' : 'host' })); } catch (e) { } try { Net.leave(); } catch (e) { } location.reload(); };
+$('specExit').onclick = () => { try { Net.leave(); } catch (e) { } location.reload(); };
+window.LBR.specGo = specGo;
 // ================= emotes =================
 const EMO = [
   { id: 'e6', n: '이스마엘 기회를 다오', r: 'C', img: IMG.emo6, d: '엎드려 비는 이스마엘. 얄밉기보단 짠합니다.' },
@@ -6030,7 +6139,7 @@ function emoPickDraw() {
 $('emoBtn').onpointerdown = e => e.stopPropagation();
 $('emoBtn').onclick = e => { e.stopPropagation(); const pk = $('emoPick'); if (pk.hidden) { emoPickDraw(); pk.hidden = false; } else pk.hidden = true; SFX.click && SFX.click(); };
 addEventListener('pointerdown', e => { if (!$('emoPick').hidden && !e.target.closest('#emoUi')) $('emoPick').hidden = true; });
-setInterval(() => { const on = S.scene === 'game' && !S.over; $('emoUi').classList.toggle('on', on); if (!on) { $('emoPick').hidden = true; } }, 300);
+setInterval(() => { const on = S.scene === 'game' && !S.over && !S.spec; $('emoUi').classList.toggle('on', on); if (!on) { $('emoPick').hidden = true; } }, 300);
 // ================= lobby: live list of online players + challenges =================
 const LB_ID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const FireLobby = {
@@ -6045,8 +6154,8 @@ const FireLobby = {
     this.inv.on('child_removed', s => this.onInvGone && this.onInvGone(s.key));
     this.write(); clearInterval(this.hb); this.hb = setInterval(() => this.write(), 25000);
   },
-  write() { if (!this.on || !this.me) return; this.me.set({ n: myName(), ti: myTitle(), st: this.st, t: firebase.database.ServerValue.TIMESTAMP }).catch(e => this.onErr && this.onErr(fbErr(e))); },
-  users() { const now = FireNet.now(), out = []; for (const k in this.raw || {}) { const v = this.raw[k]; if (k !== LB_ID && v && v.n && now - (v.t || 0) < 75000) out.push({ id: k, n: String(v.n).slice(0, 10), ti: titleOf(v.ti) ? v.ti : 'rookie', st: v.st || 'idle' }); } return out; },
+  write() { if (!this.on || !this.me) return; this.me.set({ n: myName(), ti: myTitle(), st: this.st, rc: roomCode(), t: firebase.database.ServerValue.TIMESTAMP }).catch(e => this.onErr && this.onErr(fbErr(e))); },
+  users() { const now = FireNet.now(), out = []; for (const k in this.raw || {}) { const v = this.raw[k]; if (k !== LB_ID && v && v.n && now - (v.t || 0) < 75000) out.push({ id: k, n: String(v.n).slice(0, 10), ti: titleOf(v.ti) ? v.ti : 'rookie', st: v.st || 'idle', rc: v.rc || '' }); } return out; },
   invite(to, code) {
     const ref = this.db.ref('inv/' + to + '/' + LB_ID); this.out = ref;
     ref.set({ n: myName(), ti: myTitle(), code, t: firebase.database.ServerValue.TIMESTAMP }); ref.onDisconnect().remove();
@@ -6067,9 +6176,9 @@ const LocalLobby = { // BroadcastChannel version for ?net=local tests
     this.write(); this.ch.postMessage({ k: 'ping', from: LB_ID });
     clearInterval(this.hb); this.hb = setInterval(() => { this.write(); const t = Date.now(); let ch = false; for (const k in this.peers) if (t - this.peers[k].seen > 6000) { delete this.peers[k]; ch = true; } if (ch) this.onList && this.onList(); }, 2000);
   },
-  write() { this.ch && this.ch.postMessage({ k: 'hb', from: LB_ID, n: myName(), ti: myTitle(), st: this.st }); },
+  write() { this.ch && this.ch.postMessage({ k: 'hb', from: LB_ID, n: myName(), ti: myTitle(), st: this.st, rc: roomCode() }); },
   recv(d) {
-    if (d.k === 'hb') { const o = this.peers[d.from]; this.peers[d.from] = { n: d.n, ti: d.ti, st: d.st, seen: Date.now() }; if (!o || o.st !== d.st || o.n !== d.n || o.ti !== d.ti) this.onList && this.onList(); }
+    if (d.k === 'hb') { const o = this.peers[d.from]; this.peers[d.from] = { n: d.n, ti: d.ti, st: d.st, rc: d.rc || '', seen: Date.now() }; if (!o || o.rc !== (d.rc || '') || o.st !== d.st || o.n !== d.n || o.ti !== d.ti) this.onList && this.onList(); }
     else if (d.k === 'ping') this.write();
     else if (d.k === 'bye') { delete this.peers[d.from]; this.onList && this.onList(); }
     else if (d.to !== LB_ID) return;
@@ -6077,7 +6186,7 @@ const LocalLobby = { // BroadcastChannel version for ?net=local tests
     else if (d.k === 'invx') this.onInvGone && this.onInvGone(d.from);
     else if (d.k === 'no' && this.outTo === d.from && this._res) this._res('no');
   },
-  users() { return Object.entries(this.peers || {}).map(([id, v]) => ({ id, n: v.n, ti: titleOf(v.ti) ? v.ti : 'rookie', st: v.st || 'idle' })); },
+  users() { return Object.entries(this.peers || {}).map(([id, v]) => ({ id, n: v.n, ti: titleOf(v.ti) ? v.ti : 'rookie', st: v.st || 'idle', rc: v.rc || '' })); },
   invite(to, code) { this.outTo = to; this.ch.postMessage({ k: 'inv', to, from: LB_ID, n: myName(), ti: myTitle(), code }); return new Promise(r => { this._res = r; }); },
   cancelInvite() { if (this.outTo && this.ch) this.ch.postMessage({ k: 'invx', to: this.outTo, from: LB_ID }); this.outTo = null; this._res = null; },
   decline(from) { this.ch.postMessage({ k: 'no', to: from, from: LB_ID }); },
@@ -6085,7 +6194,8 @@ const LocalLobby = { // BroadcastChannel version for ?net=local tests
 };
 const Lobby = Net === LocalNet ? LocalLobby : FireLobby;
 Lobby.st = 'idle';
-const ST_TXT = { idle: '대기 중', busy: '매칭 중', game: '대전 중', play: '게임 중' };
+const ST_TXT = { idle: '대기 중', busy: '매칭 중', game: '대전 중', play: '게임 중', spec: '관전 중' };
+function roomCode() { return S.multi && !S.multi.spec && S.scene === 'game' && Net.code ? Net.code : ''; }
 function lbRender() {
   if (!Lobby.on) return;
   const us = Lobby.users().sort((a, b) => (a.st === 'idle' ? 0 : 1) - (b.st === 'idle' ? 0 : 1) || a.n.localeCompare(b.n));
@@ -6098,17 +6208,20 @@ function lbRender() {
     if (!el) {
       el = document.createElement('div'); el.className = 'lb-row'; el.dataset.id = u.id;
       el.innerHTML = '<div class="who2"><span class="nm"></span><span class="tw"></span></div><span class="st"></span><button>신청</button>';
-      el.querySelector('button').onclick = () => challenge(el.dataset.id, el.dataset.n);
+      el.querySelector('button').onclick = () => el.dataset.rc ? specGo(el.dataset.rc, 'host') : challenge(el.dataset.id, el.dataset.n);
     }
     el.dataset.n = u.n;
     const nmk = u.n + '|' + u.ti; if (el.dataset.k !== nmk) { el.dataset.k = nmk; el.querySelector('.nm').innerHTML = nkHtml(u.n, u.ti); el.querySelector('.tw').innerHTML = tbHtml(u.ti); }
     const st = el.querySelector('.st'); st.textContent = ST_TXT[u.st] || '대기 중'; st.className = 'st ' + u.st;
-    el.querySelector('button').disabled = u.st !== 'idle' || Lobby.st !== 'idle';
+    const canSpec = u.st === 'game' && !!u.rc, bt = el.querySelector('button');
+    el.dataset.rc = canSpec ? u.rc : ''; bt.textContent = canSpec ? '관전' : '신청'; bt.classList.toggle('spec', canSpec);
+    bt.disabled = Lobby.st !== 'idle' || (u.st !== 'idle' && !canSpec);
     box.appendChild(el);
   }
   for (const k in keep) keep[k].remove();
 }
 function lbState() {
+  if (S.multi && S.multi.spec) return 'spec';
   if (S.multi && S.scene === 'game') return 'game';                       // online match
   if (!$('room').hidden || (INV.cur && INV.cur.acc)) return 'busy';        // matching / connecting
   if ($('start').hidden && $('who').hidden) return 'play';                // offline game, story, boss fight
@@ -6184,6 +6297,7 @@ function makeMulti() {
   Net.onMove = m => { if (M.waiters.length) M.waiters.shift()(m); else M.queue.push(m); };
   Net.onSkin = sk => { M.oppSk = cleanLoadout(sk); };
   Net.onEmo = id => { if (S.multi === M && S.scene === 'game' && emoOf(id)) emoShow('o', id); };
+  Net.onSpec = n => { M.specN = n; specCnt(); };
   Net.onTitle = ti => { if (!titleOf(ti)) return; M.oppTi = ti; if (S.multi === M) setNames(); };
   Net.onName = n => { M.oppName = n; if (S.multi === M) setNames(); else if (!$('room').hidden) $('roomMsg').textContent = `상대: ${n}`; };
   Net.onLeft = () => { if (S.over || S.scene !== 'game') return; S.over = true; $('endT').textContent = '연결 끊김'; $('endT').className = 'lose'; $('endS').textContent = '상대가 방을 나갔습니다.'; $('again').textContent = '메뉴로'; $('end').hidden = false; $('room').hidden = true; };
@@ -6253,6 +6367,7 @@ $('roomCopy').onclick = () => { navigator.clipboard && navigator.clipboard.write
 Promise.all([loadTex('heath', IMG.heath), loadTex('heathX', IMG.heathX), loadTex('ish', IMG.ish), loadTex('ishX', IMG.ishX), loadTex('dq', IMG.dq), ...['hIdle', 'hIdleX', 'hSelf', 'hSelfX', 'hSelfOk', 'hAim', 'hAimMiss', 'hSelfH', 'hAimH', 'iIdle', 'iIdleX', 'iSelf', 'iSelfX', 'iSelfOk', 'iAim', 'iAimMiss', 'iSelfH', 'iAimH', 'stGregor', 'stRodion', 'stOutis', 'stDante', 'stFaust', 'stYisang', 'stHonglu', 'stRyoshu', 'stLeiheng', 'gIdle', 'gIdleX', 'gAim', 'gAimMiss', 'gAimH', 'gSelf', 'gSelfOk', 'gSelfH', 'gSelfX', 'gPtsd', 'lIdle', 'lIdleX', 'lAim', 'lAimMiss', 'lHit'].map(k => loadTex(k, IMG[k])), loadTex('neonTx', neonURL())]).then(() => {
   window.LBR.ready = true;
   wireMenu(); bootTitle(); drawProf(); drawAchBadge();
+  try { const sp = JSON.parse(sessionStorage.getItem('lbr_spec') || 'null'); if (sp && sp.code) { sessionStorage.removeItem('lbr_spec'); TITLE.done = true; $('title').hidden = true; setTimeout(() => { specGo(sp.code, sp.side); setTimeout(() => { try { lobbyEnter(); } catch (e) { } }, 900); }, 300); } } catch (e) { }
 });
 resize();
 requestAnimationFrame(frame);
