@@ -21,7 +21,7 @@ window.FIREBASE_CONFIG = {
 </script>
 <meta name="claude:search" content="림벅샷 룰렛은 벅샷 룰렛을 따라 만든 1인칭 3D 팬게임 프로토타입입니다. 어두운 방의 드럼통 테이블에서 히스클리프와 이스마엘이 실탄과 공탄이 섞인 샷건을 번갈아 쥐고 자신이나 상대를 쏩니다. 종이 인형 같은 2D 스프라이트가 3D 공간에 서 있고, 죽을수록 드럼통과 샷건, 옷에 핏자국이 쌓이며 쓰러지면 시계가 되감겨 다시 일어납니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Black+And+White+Picture&family=Nanum+Gothic+Coding:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Black+And+White+Picture&family=Nanum+Gothic+Coding:wght@400;700&family=Bagel+Fat+One&family=Black+Han+Sans&family=Do+Hyeon&family=Dokdo&family=East+Sea+Dokdo&family=Gaegu:wght@700&family=Gowun+Batang:wght@700&family=Gugi&family=Hi+Melody&family=Jua&family=Kirang+Haerang&family=Nanum+Myeongjo:wght@800&family=Orbit&family=Song+Myung&family=Yeon+Sung&family=Diphylleia&family=Dongle:wght@700&family=Stylish&family=Single+Day&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ink:#efe6d8;--dim:#9b8f80;--blood:#b3121a;--live:#d2262c;--blank:#4f6f8f;--brass:#c79a45}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -199,7 +199,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="page" id="pgShop" hidden>
       <button class="back" data-back>◂ 뒤로</button>
       <p class="pg-en">SHOP</p><h2 class="pg-title">상점</h2>
-      <div class="gb-tabs" id="gbTabs"><button data-c="gun" class="on">총</button><button data-c="table">테이블</button><button data-c="item">아이템</button><button data-c="kill">킬 이펙트</button><button data-c="emo">이모티콘</button></div>
+      <div class="gb-tabs" id="gbTabs"><button data-c="gun" class="on">총</button><button data-c="table">테이블</button><button data-c="item">아이템</button><button data-c="kill">킬 이펙트</button><button data-c="emo">이모티콘</button><button data-c="ti">칭호</button></div>
       <div class="gb-ban" id="gbBan">
         <div class="gb-top"><b id="gbName"></b><small id="gbCnt"></small></div>
         <p class="gb-rate" id="gbRate">일반 70% · 레어 25% · 에픽 5% · 중복은 엔케팔린으로 돌려받습니다</p>
@@ -455,6 +455,19 @@ html,body{font-family:var(--ui)}
 #emoPick .emoNone{grid-column:1/-1;margin:0;width:150px;font:12px var(--ui);line-height:1.5;color:#cdbfa8;text-align:center}
 .gi.emo-gi.lock img{filter:brightness(.12) grayscale(1)}.gi.emo-gi.lock b{color:#4a3d33}
 .gb-pull em{font-style:normal}
+.gb-inv.ts-mode{display:block}
+.ts-h{margin:14px 0 6px;font:700 12px var(--ui);color:#cdbca4;letter-spacing:.1em}
+.ts-list{display:flex;flex-direction:column;gap:6px}
+.ts-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #3a201c;background:rgba(14,7,6,.75)}
+.ts-row.own{border-color:#4a3a2c}.ts-row.eq{border-color:#c0261d;background:rgba(60,10,8,.6)}
+.ts-row.no{animation:tsNo .35s}
+@keyframes tsNo{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.ts-b{min-width:0;flex:0 1 auto}
+.ts-row small{flex:1;color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-row button{flex:0 0 auto;font:700 12px var(--ui);color:#efe6d8;background:#2a1412;border:1px solid #6a2a22;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.ts-row button.ts-buy{border-color:#c0261d}
+.ts-row button:active{transform:scale(.95)}
+.ts-row .ts-st{font:700 11px var(--ui);color:#ff7a5a;padding:0 6px}
 @keyframes pkIn{from{transform:translateY(8px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 .emo-slots{display:flex;gap:8px;margin-bottom:12px;grid-column:1/-1}
 .emo-slot{position:relative;width:64px;height:64px;border:1px dashed rgba(239,230,216,.35);border-radius:10px;background:rgba(0,0,0,.35);padding:0;cursor:pointer;overflow:hidden}
@@ -5159,7 +5172,93 @@ const TITLES = {
   veteran: { n: '노병의 인정', t: 'hero', how: '도전 업적 「노병 격파」' },
   smokewar: { n: '연기전쟁 생존자', t: 'legend', how: '도전 업적 「연기 속에서도」' },
   tiger: { n: '삽시호 사냥꾼', t: 'tiger', how: '도전 업적 「맹호를 넘어서」' },
+  // --- achievement titles (new) ---
+  lastone: { n: '최후의 1인', t: 'lastone', how: '도전 업적 「최후의 1인」' },
+  brawlking: { n: '난투의 지배자', t: 'brawl', how: '도전 업적 「난투의 지배자」' },
+  hunter: { n: '사냥 본능', t: 'hunter', how: '도전 업적 「사냥 본능」' },
+  gachaholic: { n: '뽑기 중독자', t: 'gacha', how: '도전 업적 「손이 멈추질 않아」' },
+  emoking: { n: '이모티콘 장인', t: 'emo', how: '도전 업적 「말보다 표정」' },
+  loser: { n: '패배를 아는 자', t: 'loser', how: '도전 업적 「쓴맛」' },
+  supplier: { n: '보급품 전문가', t: 'supply', how: '도전 업적 「보급 장교」' },
+  fatefix: { n: '운명 조작자', t: 'fate', how: '도전 업적 「운명은 내 편」' },
+  regular: { n: '림버스 정규직', t: 'regular', how: '도전 업적 「정규직 전환」' },
+  duelking: { n: '결투의 왕', t: 'duelking', how: '도전 업적 「결투의 왕」' },
+  collector: { n: '칭호 수집가', t: 'collector', how: '도전 업적 「칭호 수집가」' },
+  pilgrim: { n: '거울 세계의 순례자', t: 'pilgrim', how: '도전 업적 「열 개의 장」' },
+  // --- shop titles ---
+  rich: { n: '엔케팔린 부자', t: 'rich', shop: 1500, how: '상점에서 구매' },
+  broke: { n: '빈털터리 관리자', t: 'broke', shop: 100, how: '상점에서 구매' },
+  counter: { n: '탄 세는 자', t: 'counter', shop: 300, how: '상점에서 구매' },
+  blankfan: { n: '공탄 신봉자', t: 'blankfan', shop: 400, how: '상점에서 구매' },
+  livecol: { n: '실탄 수집가', t: 'livecol', shop: 500, how: '상점에서 구매' },
+  magaddict: { n: '돋보기 중독', t: 'magaddict', shop: 300, how: '상점에서 구매' },
+  trigger: { n: '방아쇠는 가볍게', t: 'trigger', shop: 600, how: '상점에서 구매' },
+  clockwork: { n: '단테의 시계태엽', t: 'clockwork', shop: 800, how: '상점에서 구매' },
+  mephi: { n: '메피스토펠레스 탑승객', t: 'mephi', shop: 700, how: '상점에서 구매' },
+  faustknows: { n: '파우스트는 알고 있습니다', t: 'faust', shop: 900, how: '상점에서 구매' },
+  vergil: { n: '안내자의 시선', t: 'vergil', shop: 1200, how: '상점에서 구매' },
+  bough: { n: '황금가지 회수반', t: 'bough', shop: 2000, how: '상점에서 구매' },
+  citystar: { n: '도시의 별', t: 'citystar', shop: 5000, how: '상점에서 구매' },
+  // --- Limbus canto titles (shop) ---
+  c1: { n: '속할 수 없는', t: 'c1', shop: 600, how: '상점에서 구매 · 1장 그레고르', ch: 1 },
+  c2: { n: '사랑할 수 없는', t: 'c2', shop: 700, how: '상점에서 구매 · 2장 로쟈', ch: 2 },
+  c3: { n: '마주하지 않는', t: 'c3', shop: 800, how: '상점에서 구매 · 3장 싱클레어', ch: 3 },
+  c4: { n: '변하지 않는', t: 'c4', shop: 900, how: '상점에서 구매 · 4장 이상', ch: 4 },
+  c5: { n: '악으로 규정되는', t: 'c5', shop: 1000, how: '상점에서 구매 · 5장 이스마엘', ch: 5 },
+  c6: { n: '마음이 어긋나는', t: 'c6', shop: 1100, how: '상점에서 구매 · 6장 히스클리프', ch: 6 },
+  c7: { n: '꿈이 끝나는', t: 'c7', shop: 1200, how: '상점에서 구매 · 7장 돈키호테', ch: 7 },
+  c8: { n: '바라볼 수밖에 없는', t: 'c8', shop: 1300, how: '상점에서 구매 · 8장 홍루', ch: 8 },
+  c9: { n: '끊어지지 않는', t: 'c9', shop: 1400, how: '상점에서 구매 · 9장 료슈', ch: 9 },
+  c10: { n: '바라보아지는', t: 'c10', shop: 1500, how: '상점에서 구매 · 10장 뫼르소', ch: 10 },
 };
+const CANTO = ['', '그레고르', '로쟈', '싱클레어', '이상', '이스마엘', '히스클리프', '돈키호테', '홍루', '료슈', '뫼르소'];
+// look of every newer title style: colour, font, badge background
+const TSTYLE = {
+  lastone: { f: 'Black Han Sans', c: '#ff5a3a', bg: 'linear-gradient(90deg,#2a0604,#6a1208,#2a0604)', bd: '#ff5a3a', sh: '0 0 10px rgba(255,80,40,.7)' },
+  brawl: { f: 'Bagel Fat One', c: '#ffd23a', bg: 'linear-gradient(90deg,#3a1a00,#a04a08,#3a1a00)', bd: '#ffb020', sh: '0 0 12px rgba(255,170,30,.7)', anim: 'tsPulse' },
+  hunter: { f: 'Dokdo', c: '#ff9a7a', bg: 'repeating-linear-gradient(135deg,#2a0a08 0 6px,#3e100c 6px 12px)', bd: '#a3261c', sh: '0 0 6px rgba(200,40,20,.6)', size: 14 },
+  gacha: { f: 'Jua', c: '#ff8ad8', bg: 'linear-gradient(90deg,#3a0a2e,#8a1a6a,#3a0a2e)', bd: '#ff5ac8', sh: '0 0 10px rgba(255,90,200,.6)', anim: 'tsHue' },
+  emo: { f: 'Hi Melody', c: '#ffe08a', bg: 'linear-gradient(90deg,#3a2a08,#6a4e10,#3a2a08)', bd: '#ffcf5a', sh: '0 0 8px rgba(255,210,90,.5)', size: 15 },
+  loser: { f: 'Gaegu', c: '#9aa6b8', bg: 'linear-gradient(90deg,#14181e,#242a34,#14181e)', bd: '#55606e', sh: 'none', size: 13 },
+  supply: { f: 'Do Hyeon', c: '#a8e07a', bg: 'linear-gradient(90deg,#0e2008,#26401a,#0e2008)', bd: '#6aa83a', sh: '0 0 8px rgba(120,200,60,.45)' },
+  fate: { f: 'Song Myung', c: '#c8b0ff', bg: 'radial-gradient(circle at 30% 50%,#3a2a6a,#12082a)', bd: '#8a6aff', sh: '0 0 12px rgba(150,110,255,.7)', anim: 'tsFlick' },
+  regular: { f: 'Orbit', c: '#e6e0d4', bg: 'linear-gradient(90deg,#1a1a1a,#303030,#1a1a1a)', bd: '#a8a094', sh: 'none' },
+  duelking: { f: 'Black Han Sans', c: '#fff2d0', bg: 'linear-gradient(100deg,#5a0a06,#c0261d 40%,#ffcf7a 50%,#c0261d 60%,#5a0a06)', bd: '#ffcf7a', sh: '0 0 12px rgba(255,180,80,.7)', bgSize: '220% 100%', anim: 'tsSweep' },
+  collector: { f: 'Yeon Sung', c: '#fff', bg: 'linear-gradient(90deg,#e0505a,#e0a040,#d8d040,#50c070,#4a8ae0,#9a5ae0)', bd: '#fff', sh: '0 0 10px rgba(255,255,255,.5)', tsh: '0 1px 2px #000', anim: 'tsHue', size: 14 },
+  pilgrim: { f: 'Black And White Picture', c: '#fff3d6', bg: 'conic-gradient(from 0deg,#b88a4a,#e0506a,#e8d48a,#8fd6ff,#ff8c3a,#9a7ad8,#ffd84a,#5ad6a0,#ff3a2a,#7a8ca8,#b88a4a)', bd: '#fff3d6', sh: '0 0 16px rgba(255,240,210,.7)', tsh: '0 1px 3px #000,0 0 6px #000', anim: 'tsHue', size: 13 },
+  rich: { f: 'Bagel Fat One', c: '#3a2400', bg: 'linear-gradient(100deg,#b8862e,#ffe9a0 35%,#f2b84b 50%,#fff6d4 62%,#b8842e)', bd: '#ffe08a', sh: '0 0 14px rgba(255,200,80,.75)', bgSize: '220% 100%', anim: 'tsSweep', nk: '#ffd86a', size: 12 },
+  broke: { f: 'Gaegu', c: '#a89a86', bg: 'repeating-linear-gradient(90deg,#1c1712 0 4px,#231d16 4px 8px)', bd: '#5a4e40', sh: 'none', size: 13 },
+  counter: { f: 'Orbit', c: '#6ae8d8', bg: 'linear-gradient(90deg,#041a1a,#0a3a38,#041a1a)', bd: '#2ab8a8', sh: '0 0 8px rgba(40,220,200,.5)' },
+  blankfan: { f: 'Hi Melody', c: '#cfe6ff', bg: 'linear-gradient(90deg,#0c1a2e,#1a3456,#0c1a2e)', bd: '#7ab0ff', sh: '0 0 10px rgba(120,180,255,.5)', size: 15 },
+  livecol: { f: 'Do Hyeon', c: '#ffb0a0', bg: 'linear-gradient(90deg,#3a0604,#8a1208,#3a0604)', bd: '#ff4a2a', sh: '0 0 10px rgba(255,60,30,.6)' },
+  magaddict: { f: 'Jua', c: '#ffc87a', bg: 'radial-gradient(circle at 25% 50%,#6a4010,#2a1806)', bd: '#d8963a', sh: '0 0 8px rgba(220,150,60,.5)' },
+  trigger: { f: 'Black Han Sans', c: '#ff3a2a', bg: '#0a0404', bd: '#ff3a2a', sh: '0 0 10px rgba(255,40,30,.7)', tsh: '0 0 8px rgba(255,40,30,.8)', anim: 'tsFlick' },
+  clockwork: { f: 'Song Myung', c: '#f0c890', bg: 'repeating-conic-gradient(from 0deg,#3a2410 0 15deg,#4e3218 15deg 30deg)', bd: '#c8904a', sh: '0 0 10px rgba(220,150,70,.5)' },
+  mephi: { f: 'Gugi', c: '#ffe680', bg: 'linear-gradient(90deg,#1e0e2a,#3e1a52,#1e0e2a)', bd: '#b07ad8', sh: '0 0 10px rgba(180,120,230,.55)' },
+  faust: { f: 'Nanum Myeongjo', c: '#ffd8e8', bg: 'linear-gradient(90deg,#2a1420,#4a2238,#2a1420)', bd: '#e8a0c0', sh: '0 0 10px rgba(240,160,200,.45)', w: 800 },
+  vergil: { f: 'East Sea Dokdo', c: '#ff5a4a', bg: 'linear-gradient(90deg,#140404,#3a0808,#140404)', bd: '#c0261d', sh: '0 0 14px rgba(220,30,20,.75)', tsh: '0 0 10px rgba(255,40,30,.9)', size: 17 },
+  bough: { f: 'Diphylleia', c: '#fff2a8', bg: 'linear-gradient(100deg,#2a3a08,#8aa02a 35%,#ffe680 50%,#8aa02a 65%,#2a3a08)', bd: '#e8e080', sh: '0 0 14px rgba(230,230,100,.6)', bgSize: '220% 100%', anim: 'tsSweep', tsh: '0 1px 2px #000' },
+  citystar: { f: 'Black And White Picture', c: '#ffffff', bg: 'radial-gradient(circle at 50% 50%,#3a2a6a,#0a0614 70%)', bd: '#fff', sh: '0 0 18px rgba(255,255,255,.75),0 0 30px rgba(160,120,255,.5)', tsh: '0 0 8px #fff,0 0 16px #a080ff', anim: 'tsStar', size: 13 },
+  c1: { f: 'Gugi', c: '#e8c27a', bg: 'linear-gradient(90deg,#1e1408,#3e2c12,#1e1408)', bd: '#b88a4a', sh: '0 0 8px rgba(190,140,70,.5)' },
+  c2: { f: 'Jua', c: '#ffb0c0', bg: 'linear-gradient(90deg,#3a0a18,#8a2040,#3a0a18)', bd: '#e0506a', sh: '0 0 10px rgba(230,80,110,.55)' },
+  c3: { f: 'Gowun Batang', c: '#fff1c0', bg: 'linear-gradient(90deg,#2a2410,#4e4420,#2a2410)', bd: '#e8d48a', sh: '0 0 8px rgba(240,220,140,.45)', w: 700 },
+  c4: { f: 'Nanum Myeongjo', c: '#d8f2ff', bg: 'linear-gradient(90deg,#06182a,#123a5a,#06182a)', bd: '#8fd6ff', sh: '0 0 12px rgba(140,210,255,.55)', w: 800, it: true },
+  c5: { f: 'East Sea Dokdo', c: '#ffb070', bg: 'linear-gradient(90deg,#062034,#0e4a6a 45%,#a04a10 55%,#062034)', bd: '#ff8c3a', sh: '0 0 10px rgba(255,140,60,.55)', size: 17 },
+  c6: { f: 'Kirang Haerang', c: '#d6c4ff', bg: 'linear-gradient(90deg,#120a22,#2e1a4e,#120a22)', bd: '#9a7ad8', sh: '0 0 12px rgba(150,120,220,.6)', size: 14, anim: 'tsFlick' },
+  c7: { f: 'Yeon Sung', c: '#3a2a00', bg: 'linear-gradient(100deg,#c89a10,#ffe680 45%,#ffd84a 55%,#c89a10)', bd: '#ffd84a', sh: '0 0 12px rgba(255,216,74,.6)', bgSize: '220% 100%', anim: 'tsSweep', nk: '#ffd84a', size: 14 },
+  c8: { f: 'Song Myung', c: '#c8ffe4', bg: 'linear-gradient(90deg,#04241a,#0e5a3e,#04241a)', bd: '#5ad6a0', sh: '0 0 12px rgba(90,214,160,.55)' },
+  c9: { f: 'Black Han Sans', c: '#ff3a2a', bg: 'linear-gradient(90deg,#000,#1e0202 50%,#000)', bd: '#ff3a2a', sh: '0 0 12px rgba(255,40,30,.75)', tsh: '2px 0 rgba(255,255,255,.25),-1px 0 #000' },
+  c10: { f: 'Diphylleia', c: '#c8d4e8', bg: 'linear-gradient(90deg,#0a0e18,#1e2840,#0a0e18)', bd: '#7a8ca8', sh: '0 0 8px rgba(120,140,170,.45)', tsh: '0 0 6px rgba(200,220,255,.35)' },
+};
+(function tstyleCss() {
+  let css = `@keyframes tsPulse{50%{filter:brightness(1.35)}}@keyframes tsHue{to{filter:hue-rotate(360deg)}}@keyframes tsFlick{0%,92%,100%{opacity:1}94%{opacity:.4}96%{opacity:1}97%{opacity:.6}}@keyframes tsSweep{0%{background-position:100% 0}100%{background-position:-100% 0}}@keyframes tsStar{50%{box-shadow:0 0 26px rgba(255,255,255,.95),0 0 40px rgba(160,120,255,.7)}}`;
+  for (const k in TSTYLE) {
+    const s = TSTYLE[k], ff = `"${s.f}","Nanum Gothic Coding",sans-serif`;
+    css += `.tb.t-${k}{font-family:${ff};font-weight:${s.w || 400};font-size:${s.size || 12}px;letter-spacing:.04em;color:${s.c};background:${s.bg};${s.bgSize ? `background-size:${s.bgSize};` : ''}border-color:${s.bd};box-shadow:${s.sh};${s.tsh ? `text-shadow:${s.tsh};` : ''}${s.it ? 'font-style:italic;' : ''}${s.anim ? `animation:${s.anim} ${s.anim === 'tsHue' ? 6 : s.anim === 'tsSweep' ? 3.2 : 2.4}s ${s.anim === 'tsSweep' || s.anim === 'tsHue' ? 'linear' : 'ease-in-out'} infinite;` : ''}line-height:1.25}`;
+    css += `.nk.t-${k}{font-family:${ff};font-weight:${s.w || 400};color:${s.nk || s.c};text-shadow:0 0 10px ${s.bd}88;${s.it ? 'font-style:italic;' : ''}}`;
+  }
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
 const HARD_NOTE = ' (AI전은 하드 이상)';
 const ACH = [
   // challenge → title
@@ -5191,8 +5290,30 @@ const ACH = [
   { id: 'ow10', k: 'ek', n: '이름 있는 결투꾼', d: '온라인 대전에서 10번 승리하십시오.', s: 'ow', g: 10, ek: 600 },
   { id: 'it100', k: 'ek', n: '보급품 애호가', d: '아이템을 100번 사용하십시오.', s: 'it', g: 100, ek: 200 },
   { id: 'sb30', k: 'ek', n: '운명 시험', d: '나에게 쏴서 공탄을 30번 터뜨리십시오.', s: 'sb', g: 30, ek: 200 },
+  // --- new challenge titles ---
+  { id: 'sqw1', k: 'ch', n: '최후의 1인', d: '스쿼드전에서 1위를 하십시오.', s: 'sqWin', g: 1, title: 'lastone' },
+  { id: 'sqw10', k: 'ch', n: '난투의 지배자', d: '스쿼드전에서 10번 1위를 하십시오.', s: 'sqWin', g: 10, title: 'brawlking', need: 'sqw1' },
+  { id: 'sqk', k: 'ch', n: '사냥 본능', d: '스쿼드전에서 상대를 합계 25명 처치하십시오.', s: 'sqKill', g: 25, title: 'hunter' },
+  { id: 'gp50', k: 'ch', n: '손이 멈추질 않아', d: '상점에서 뽑기를 합계 50번 하십시오. (5회 뽑기는 5번)', s: 'gp', g: 50, title: 'gachaholic' },
+  { id: 'emo100', k: 'ch', n: '말보다 표정', d: '게임 중 이모티콘을 100번 쓰십시오.', s: 'emoN', g: 100, title: 'emoking' },
+  { id: 'l30', k: 'ch', n: '쓴맛', d: '30번 패배하십시오. 패배도 경험입니다.', s: 'l', g: 30, title: 'loser' },
+  { id: 'it300', k: 'ch', n: '보급 장교', d: '아이템을 300번 사용하십시오.', s: 'it', g: 300, title: 'supplier', need: 'it100' },
+  { id: 'sb100', k: 'ch', n: '운명은 내 편', d: '나에게 쏴서 공탄을 100번 터뜨리십시오.', s: 'sb', g: 100, title: 'fatefix', need: 'sb30' },
+  { id: 'pl100', k: 'ch', n: '정규직 전환', d: '승패와 상관없이 100판을 플레이하십시오.', s: 'pl', g: 100, title: 'regular', need: 'pl20' },
+  { id: 'ow50', k: 'ch', n: '결투의 왕', d: '온라인 대전에서 50번 승리하십시오.', s: 'ow', g: 50, title: 'duelking', need: 'duelist' },
+  { id: 'ti10', k: 'ch', n: '칭호 수집가', d: '칭호를 10개 모으십시오.', s: 'titles', g: 10, title: 'collector' },
+  { id: 'canto', k: 'ch', n: '열 개의 장', d: '1장부터 10장까지 장 칭호를 모두 모으십시오.', s: 'canto', g: 10, title: 'pilgrim' },
+  // --- new general (enkephalin) ---
+  { id: 'sqp1', k: 'ek', n: '난투 입문', d: '스쿼드전을 1판 플레이하십시오.', s: 'sqPlay', g: 1, ek: 150 },
+  { id: 'sqp10', k: 'ek', n: '난투 단골', d: '스쿼드전을 10판 플레이하십시오.', s: 'sqPlay', g: 10, ek: 600 },
+  { id: 'sqk5', k: 'ek', n: '첫 사냥', d: '스쿼드전에서 상대를 합계 5명 처치하십시오.', s: 'sqKill', g: 5, ek: 250 },
+  { id: 'gp10', k: 'ek', n: '한 번만 더', d: '상점에서 뽑기를 합계 10번 하십시오.', s: 'gp', g: 10, ek: 100 },
+  { id: 'emo10', k: 'ek', n: '첫 도발', d: '게임 중 이모티콘을 10번 쓰십시오.', s: 'emoN', g: 10, ek: 80 },
+  { id: 'buy1', k: 'ek', n: '첫 칭호 구매', d: '상점에서 칭호를 1개 구매하십시오.', s: 'tbuy', g: 1, ek: 100 },
+  { id: 'w100', k: 'ek', n: '승리 100회', d: '아무 모드에서나 100번 승리하십시오.', s: 'w', g: 100, ek: 2500, need: 'w50' },
+  { id: 'cw10', k: 'ek', n: '광기 길들이기', d: '크레이지 AI를 상대로 10번 승리하십시오.', s: 'cw', g: 10, ek: 800, need: 'crazy1' },
 ];
-function stVal(k) { const t = PROF.st; if (k === 'both') return (t.sh ? 1 : 0) + (t.si ? 1 : 0); return t[k] || 0; }
+function stVal(k) { const t = PROF.st; if (k === 'both') return (t.sh ? 1 : 0) + (t.si ? 1 : 0); if (k === 'titles') return PROF.titles.length; if (k === 'canto') return PROF.titles.filter(id => TITLES[id] && TITLES[id].ch).length; return t[k] || 0; }
 function achOk(a) { return stVal(a.s) >= a.g; }
 function achClaimable() { return ACH.filter(a => achOk(a) && !PROF.got[a.id]).length; }
 function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
@@ -5452,6 +5573,8 @@ function drawPv(cv, def, cat) {
 }
 function drawShop() {
   for (const b of document.querySelectorAll('#gbTabs button')) b.classList.toggle('on', b.dataset.c === gbCat);
+  if (gbCat === 'ti') return drawTitleShop();
+  $('gbBan').hidden = false; $('gbInv').classList.remove('ts-mode');
   $('gbSub').textContent = gbCat === 'emo' ? '장착 슬롯 · 슬롯을 고른 뒤 아래 이모티콘을 눌러 넣기 (같은 칸 이모티콘을 다시 누르면 해제)' : '보관함 · 눌러서 장착';
   const own = PROF.cos[gbCat], G = gcfg(gbCat);
   $('gbName').textContent = COS_LABEL[gbCat] + ' 뽑기';
@@ -5478,6 +5601,35 @@ function drawShop() {
 }
 for (const b of document.querySelectorAll('#gbTabs button')) b.onclick = () => { gbCat = b.dataset.c; SFX.click && SFX.click(); $('shopNote').textContent = ''; drawShop(); };
 let emoSel = 0;
+function drawTitleShop() {
+  $('gbBan').hidden = true;
+  $('gbSub').textContent = `칭호 상점 · 엔케팔린으로 구매 · 산 칭호는 바로 장착할 수 있어요 (보유 ${PROF.titles.length}개)`;
+  const inv = $('gbInv'); inv.innerHTML = ''; inv.classList.add('ts-mode');
+  const sec = (label, ids) => {
+    const h = document.createElement('p'); h.className = 'ts-h'; h.textContent = label; inv.appendChild(h);
+    const box = document.createElement('div'); box.className = 'ts-list';
+    for (const id of ids) {
+      const d = TITLES[id], own = PROF.titles.includes(id), eq = myTitle() === id, row = document.createElement('div');
+      row.className = 'ts-row' + (own ? ' own' : '') + (eq ? ' eq' : '');
+      row.innerHTML = `<div class="ts-b">${tbHtml(id)}</div><small>${d.ch ? `${d.ch}장 · ${CANTO[d.ch]}` : ''}</small>` +
+        (eq ? '<span class="ts-st">장착 중</span>' : own ? '<button class="ts-eq">장착</button>' : `<button class="ts-buy"><i class="ek"></i>${d.shop.toLocaleString()}</button>`);
+      const b = row.querySelector('button');
+      if (b && own) b.onclick = () => { PROF.eq = id; saveProf(); drawProf(); SFX.click && SFX.click(); $('shopNote').textContent = `「${d.n}」 칭호를 장착했습니다.`; try { Lobby.on && Lobby.write(); } catch (e) { } drawTitleShop(); };
+      else if (b) b.onclick = () => {
+        if (PROF.ek < d.shop) { $('shopNote').textContent = `엔케팔린이 부족합니다. (${PROF.ek.toLocaleString()} / ${d.shop.toLocaleString()})`; SFX.click && SFX.click(); row.classList.remove('no'); void row.offsetWidth; row.classList.add('no'); return; }
+        PROF.ek -= d.shop; PROF.titles.push(id); PROF.st.tbuy = (PROF.st.tbuy || 0) + 1; saveProf(); drawProf(); drawAchBadge();
+        SFX.shimmer && SFX.shimmer(); SFX.load && SFX.load();
+        $('shopNote').innerHTML = `${tbHtml(id)} 칭호를 손에 넣었습니다! 바로 장착할 수 있어요.`; drawTitleShop();
+      };
+      box.appendChild(row);
+    }
+    inv.appendChild(box);
+  };
+  const ids = Object.keys(TITLES).filter(id => TITLES[id].shop);
+  sec('림버스 장 칭호', ids.filter(id => TITLES[id].ch));
+  sec('일반 칭호', ids.filter(id => !TITLES[id].ch).sort((a, b) => TITLES[a].shop - TITLES[b].shop));
+  if (!$('shopNote').textContent) $('shopNote').textContent = '도전 업적으로만 얻을 수 있는 칭호도 있습니다. 업적 메뉴를 확인해 보세요.';
+}
 function drawEmoShop() {
   const inv = $('gbInv'); inv.innerHTML = '';
   const slots = document.createElement('div'); slots.className = 'emo-slots';
@@ -5514,7 +5666,7 @@ function rollCos(cat, minR) {
 function doPull(cat, n) {
   const G = gcfg(cat), cost = n === 5 ? G.c5 : G.c1;
   if (PROF.ek < cost) return null;
-  PROF.ek -= cost;
+  PROF.ek -= cost; PROF.st.gp = (PROF.st.gp || 0) + n;
   const got = []; for (let i = 0; i < n; i++) got.push(rollCos(cat));
   if (n === 5 && !got.some(d => d.r !== 'C')) got[4] = rollCos(cat, true);
   const res = got.map(d => { const dup = PROF.cos[cat].includes(d.id); if (dup) PROF.ek += G.dup[d.r]; else PROF.cos[cat].push(d.id); return { d, dup, refund: dup ? G.dup[d.r] : 0 }; });
@@ -6130,6 +6282,7 @@ function emoUse(id) {
   if (now < EMOCD.lockUntil || now - EMOCD.last < EMOCD.GAP) return;
   EMOCD.hist = EMOCD.hist.filter(t => now - t < EMOCD.WIN); EMOCD.hist.push(now); EMOCD.last = now;
   if (EMOCD.hist.length >= EMOCD.BURST) { EMOCD.lockUntil = now + EMOCD.LOCK; EMOCD.hist = []; emoCdShow(); }
+  PROF.st.emoN = (PROF.st.emoN || 0) + 1; if (PROF.st.emoN % 5 === 0 || PROF.st.emoN === 10 || PROF.st.emoN === 100) { saveProf(); drawAchBadge(); }
   if (S.scene === 'squad') { sqEmoSend(id); return; }
   emoShow('p', id);
   try { if (S.multi && S.multi.net && S.multi.net.sendEmo) S.multi.net.sendEmo(id); } catch (e) { }
@@ -7769,7 +7922,7 @@ async function sqEnd() {
   if (win) { if (win.s !== SQ.me) { sqCam(camLook(win.s)); sqSay(win.s, win.c.lines.smug, 2400); } bannerShow(`${win.s === SQ.me ? '나' : win.name} 최후의 1인!`, 2200); SFX.shimmer && SFX.shimmer(); }
   await wait(2600);
   let ek = 0;
-  if (me.human) { ek = (SQ_REW[place - 1] || 0) + me.kills * SQ_KILL; addEk(ek); PROF.st = PROF.st || {}; PROF.st.sqPlay = (PROF.st.sqPlay || 0) + 1; if (place === 1) PROF.st.sqWin = (PROF.st.sqWin || 0) + 1; saveProf(); }
+  if (me.human) { ek = (SQ_REW[place - 1] || 0) + me.kills * SQ_KILL; addEk(ek); const st = PROF.st = PROF.st || {}, add = (k, n = 1) => { st[k] = (st[k] || 0) + n; }; add('sqPlay'); add('sqKill', me.kills); add('pl'); if (place === 1) { add('sqWin'); add('w'); } else add('l'); saveProf(); drawAchBadge(); }
   $('endT').textContent = place === 1 ? '최후의 1인!' : `${place}위`; $('endT').className = place === 1 ? 'win' : 'lose';
   $('endS').textContent = `스쿼드전 · 라운드 ${SQ.round} · 처치 ${me.kills}`;
   $('endR').innerHTML = `<ol class="sq-rank">${rank.map((p, i) => `<li class="${p.s === SQ.me ? 'me' : ''}"><b>${i + 1}</b>${p.human ? nkHtml(p.name, p.ti) : esc(p.name)}<small>${p.c.name} · 처치 ${p.kills}${p.left ? ' · 탈주' : ''}</small></li>`).join('')}</ol>` + (ek ? `<p class="mnote">보상 · 엔케팔린 +${ek.toLocaleString()} (순위 ${(SQ_REW[place - 1] || 0)} + 처치 ${me.kills}×${SQ_KILL})</p>` : '');
