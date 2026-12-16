@@ -878,7 +878,7 @@ const float TOPY=.965;
 const vec3 PA[20]=vec3[20](vec3(.5,.5,.52),vec3(.045),vec3(.2,.27,.3),vec3(.55,.38,.12),vec3(.42,.03,.03),vec3(.7,.67,.6),vec3(.04,.4,.38),vec3(.16,.18,.08),vec3(.06,.38,.2),vec3(.22,.05,.32),vec3(.6,.42,.04),vec3(.018),vec3(.7,.18,.38),vec3(.1,.03,.01),vec3(.02),vec3(.55,.6,.66),vec3(.13,.07,.035),vec3(.75,.72,.65),vec3(.2,.19,.17),vec3(.05,.5,.48));
 const vec2 PSR[20]=vec2[20](vec2(1.1,.18),vec2(.5,.4),vec2(1.4,.05),vec2(1.1,.25),vec2(.45,.4),vec2(.12,.8),vec2(.9,.12),vec2(.2,.7),vec2(1.,.18),vec2(.8,.25),vec2(.6,.3),vec2(.35,.45),vec2(.9,.15),vec2(0.,.9),vec2(.3,.4),vec2(1.6,.04),vec2(.3,.55),vec2(.15,.6),vec2(0.,.9),vec2(.6,.2));
 const vec3 PE[20]=vec3[20](vec3(0),vec3(0),vec3(.02,.04,.05),vec3(0),vec3(0),vec3(0),vec3(.03,.3,.28),vec3(0),vec3(.01,.06,.03),vec3(0),vec3(0),vec3(0),vec3(0),vec3(1.8,.5,.1),vec3(.2,1.4,.3),vec3(0),vec3(0),vec3(0),vec3(0),vec3(.08,.7,.62));
-uniform float uGlow,uTime,uGunBlood,uHeat;uniform sampler2D uBT,uBS;uniform int uGS,uTS,uIS,uReelPat;uniform float uReel;uniform vec3 uNeon;
+uniform float uGlow,uTime,uGunBlood,uHeat,uTR;uniform sampler2D uBT,uBS;uniform int uGS,uTS,uIS,uReelPat;uniform float uReel;uniform vec3 uNeon;
 ${NOISE}${LIGHT}
 void gunSkin(int m,vec3 P,vec3 N,vec3 Vd,inout vec3 alb,inout float sp,inout float rough,inout vec3 em){
  bool wd=(m==2);float fr=pow(1.-max(dot(N,Vd),0.),2.);float g=fbm(P*40.);
@@ -957,7 +957,7 @@ void main(){
   alb*=mix(1.,.55+.6*grime,top);
   sp=mix(.22,.03,rust)+scr*.3;rough=mix(.55,.9,rust);
   if(uTS>0&&top>.5)tableSkin(W,alb,sp,rough,em);
-  vec4 btx=top>.5?texture(uBT,W.xz/2.2+.5):texture(uBS,vec2(atan(W.z,W.x)*.15915+.5,(TOPY-W.y)/.95));float bm=btx.a;
+  vec4 btx=top>.5?texture(uBT,W.xz/(2.2*max(uTR,1.))+.5):texture(uBS,vec2(atan(W.z,W.x)*.15915+.5,(TOPY-W.y)/.95));float bm=btx.a;
   vec3 tcol=btx.rgb;float isDef=step(.94,min(tcol.r,min(tcol.g,tcol.b)));
   float bth=smoothstep(.35,1.,bm);float bmk=smoothstep(.04,.3,bm);
   vec3 stn=mix(tcol*tcol*.35,vec3(.085,.004,.006),isDef);alb=mix(alb,mix(stn,stn*.33,bth)*(.75+.4*n3(W*70.)),bmk);sp=mix(sp,.35+.5*bth,bmk);rough=mix(rough,.18,bmk);
@@ -1243,6 +1243,7 @@ function buildShell(mat) {
   return upload(g);
 }
 const TOP = 0.965;
+let TR = 1;   // table radius (squad mode uses a bigger table)
 function buildRoom() {
   const g = Geo();
   cyl(g, M4.T(0, 0.475, 0), 10, 1.0, 0.95, 48, false);
@@ -1572,7 +1573,7 @@ function bakeBlood() {
   for (const q of S.splats) {
     const [x, z, r, seed] = q; bTx.fillStyle = bSx.fillStyle = q[4] || '#ffffff'; let rs = Math.floor(seed * 1000) % 233280;
     const rr = () => { rs = (rs * 9301 + 49297) % 233280; return rs / 233280; };
-    const cx = (x / 2.2 + 0.5) * 512, cy = (z / 2.2 + 0.5) * 512, R = r / 2.2 * 512;
+    const cx = (x / (2.2 * TR) + 0.5) * 512, cy = (z / (2.2 * TR) + 0.5) * 512, R = r / (2.2 * TR) * 512;
     const away = Math.atan2(z, x);
     bTx.globalAlpha = 0.35;
     for (let i = 0; i < 6; i++) { bTx.beginPath(); bTx.ellipse(cx + (rr() - 0.5) * R, cy + (rr() - 0.5) * R, R * (0.5 + 0.5 * rr()), R * (0.35 + 0.4 * rr()), rr() * 3, 0, 7); bTx.fill(); }
@@ -1587,8 +1588,8 @@ function bakeBlood() {
     for (let i = 0; i < 30; i++) { const a = rr() * 6.3, d = R * (1 + 3 * rr()); bTx.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1, 1); }
     bTx.globalAlpha = 1;
     const rad = Math.hypot(x, z);
-    if (rad + r > 0.93) {
-      const u = (Math.atan2(z, x) / (Math.PI * 2) + 0.5) * 1024, wpx = r / 1.0 / (Math.PI * 2) * 1024;
+    if (rad + r > 0.93 * TR) {
+      const u = (Math.atan2(z, x) / (Math.PI * 2) + 0.5) * 1024, wpx = r / TR / (Math.PI * 2) * 1024;
       bSx.fillRect(u - wpx, 0, wpx * 2, 3);
       const n = 2 + Math.floor(rr() * 4);
       for (let i = 0; i < n; i++) {
@@ -1603,6 +1604,7 @@ function bakeBlood() {
 }
 function bindBlood() {
   if (bloodDirty) bakeBlood();
+  if (PM.u.uTR) gl.uniform1f(PM.u.uTR, TR);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bTt); gl.uniform1i(PM.u.uBT, 3);
   gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, bSt); gl.uniform1i(PM.u.uBS, 4);
   gl.activeTexture(gl.TEXTURE0);
@@ -1891,7 +1893,7 @@ function say2(who, t, ms = 2600) {
 }
 let bubbleT = 0;
 function say() {}
-function showCard(d, owner) { const c = $('card'); c.className = RAR[d.r].css; c.querySelector('.rr').textContent = RAR[d.r].label; c.querySelector('.cn').textContent = d.name; c.querySelector('.cd').textContent = d.desc; c.querySelector('.co').textContent = owner === 'o' ? `${S.opp.name}의 아이템` : (arguments[2] && S.idx !== undefined ? '눌러서 사용' : ''); requestAnimationFrame(() => c.classList.add('on')); }
+function showCard(d, owner) { const c = $('card'); c.className = RAR[d.r].css; c.querySelector('.rr').textContent = RAR[d.r].label; c.querySelector('.cn').textContent = d.name; c.querySelector('.cd').textContent = d.desc; c.querySelector('.co').textContent = S.scene === 'squad' ? (typeof owner === 'number' ? (owner === SQ.me ? (arguments[2] ? '눌러서 사용' : '내 아이템') : `${SQ.P[owner].name}의 아이템`) : owner === 'p' ? '' : (arguments[3] || '')) : owner === 'o' ? `${S.opp.name}의 아이템` : (arguments[2] && S.idx !== undefined ? '눌러서 사용' : ''); requestAnimationFrame(() => c.classList.add('on')); }
 function hideCard() { $('card').classList.remove('on'); }
 function fade(el, to, ms) { el.style.transition = `opacity ${ms / window.LBR.SPD}ms`; el.style.opacity = to; return wait(ms); }
 const spC = $('splat'), spX = spC.getContext('2d');
@@ -1950,14 +1952,14 @@ function updParts(dt) {
     q.life -= dt;
     if (q.stuck) continue;
     if (q.vr) q.rot = (q.rot || 0) + q.vr * dt;
-    if (q.keep) { const rr = Math.hypot(q.p[0], q.p[2]); if ((q.p[1] <= TOP + 0.004 && q.p[1] > TOP - 0.08 && rr < 1.0) || q.p[1] <= 0.004) { q.p[1] = q.p[1] > 0.5 ? TOP + 0.004 : 0.005; q.stuck = true; q.v = [0, 0, 0]; q.vr = 0; q.life = q.keep; q.add = false; continue; } }
+    if (q.keep) { const rr = Math.hypot(q.p[0], q.p[2]); if ((q.p[1] <= TOP + 0.004 && q.p[1] > TOP - 0.08 && rr < TR) || q.p[1] <= 0.004) { q.p[1] = q.p[1] > 0.5 ? TOP + 0.004 : 0.005; q.stuck = true; q.v = [0, 0, 0]; q.vr = 0; q.life = q.keep; q.add = false; continue; } }
     if (q.dr) { q.v[1] -= q.dr.g * dt; const k = Math.max(0, 1 - q.dr.k * dt); q.v[0] *= k; q.v[2] *= k; if (q.v[1] < -q.dr.max) q.v[1] = -q.dr.max; q.v[0] += Math.sin(S.t * q.dr.f + q.dr.ph) * q.dr.a * dt; q.v[2] += Math.cos(S.t * q.dr.f * 0.8 + q.dr.ph) * q.dr.a * dt; if (q.fade) q.c[3] = Math.min(q.a0, q.life * 1.5); }
     if (!q.nog) q.v[1] -= 9.8 * dt;
     if (q.smoke) { q.v = V3.mul(q.v, 0.96); q.v[1] += 0.3 * dt; q.s += dt * 0.12; q.c[3] = Math.max(0, q.c[3] - dt * 0.35); }
     q.p = V3.add(q.p, V3.mul(q.v, dt));
     const r = Math.hypot(q.p[0], q.p[2]);
-    if (q.nonstick && ((q.p[1] <= TOP + 0.002 && r < 1.01) || q.p[1] <= 0.003)) { q.life = 0; continue; }
-    if (!q.nog && ((q.p[1] <= TOP + 0.002 && q.p[1] > TOP - 0.06 && r < 1.01) || q.p[1] <= 0.003)) {
+    if (q.nonstick && ((q.p[1] <= TOP + 0.002 && r < TR + 0.01) || q.p[1] <= 0.003)) { q.life = 0; continue; }
+    if (!q.nog && ((q.p[1] <= TOP + 0.002 && q.p[1] > TOP - 0.06 && r < TR + 0.01) || q.p[1] <= 0.003)) {
       const onTop = q.p[1] > 0.5; q.p[1] = onTop ? TOP + 0.003 : 0.004; q.stuck = true; q.s *= 1.3; q.c = [...(q.stc || [0.14, 0.0, 0.005]), 0.95]; q.life = 0.8; q.add = false;
       if (onTop && Math.random() < 0.1) addSplat(q.p[0], q.p[2], rnd(0.012, 0.03), q.tab);
     }
@@ -1969,7 +1971,7 @@ function updParts(dt) {
 
 // ================= blood splats on drum =================
 function addSplat(x, z, r, col) {
-  if (Math.hypot(x, z) > 0.99) return;
+  if (Math.hypot(x, z) > 0.99 * TR) return;
   const q = [x, z, r, rnd(0, 100), col || btv('tab')];
   bloodDirty = true;
   if (S.splats.length < 48) S.splats.push(q);
@@ -1977,7 +1979,7 @@ function addSplat(x, z, r, col) {
 }
 function bigSplats(side, n) { // side: -1 far (opponent), +1 near (player)
   for (let i = 0; i < n; i++) {
-    const ang = rnd(-1.2, 1.2) + (side < 0 ? -Math.PI / 2 : Math.PI / 2), rr = rnd(0.3, 0.95);
+    const ang = rnd(-1.2, 1.2) + (side < 0 ? -Math.PI / 2 : Math.PI / 2), rr = rnd(0.3, 0.95) * TR;
     addSplat(Math.cos(ang) * rr, Math.sin(ang) * rr, rnd(0.05, 0.13));
   }
 }
@@ -1994,8 +1996,8 @@ function updSpent(dt) {
     if (q.rest) continue;
     q.v[1] -= 9.8 * dt; q.p = V3.add(q.p, V3.mul(q.v, dt)); q.ry += q.sy * dt; q.rz += q.sz * dt;
     const r = Math.hypot(q.p[0], q.p[2]);
-    if (r > 1.0 && q.p[1] < TOP && q.p[1] > TOP - 0.2 && r < 1.06) { q.v[0] *= -0.3; q.v[2] *= -0.3; }
-    const floor = r < 1.01 && q.p[1] > TOP - 0.05 ? TOP + 0.012 : 0.012;
+    if (r > TR && q.p[1] < TOP && q.p[1] > TOP - 0.2 && r < TR + 0.06) { q.v[0] *= -0.3; q.v[2] *= -0.3; }
+    const floor = r < TR + 0.01 && q.p[1] > TOP - 0.05 ? TOP + 0.012 : 0.012;
     if (q.p[1] <= floor && q.v[1] < 0) {
       q.p[1] = floor; q.v = [q.v[0] * 0.45, -q.v[1] * 0.32, q.v[2] * 0.45]; q.sy *= 0.5; q.sz = 0; q.rz = 0;
       if (Math.abs(q.v[1]) < 0.35) { q.rest = true; SFX.tink(); } else SFX.tink();
@@ -2288,7 +2290,7 @@ function frame(now) {
   if (S.scene !== 'bus') { updSpent(dt); } updParts(dt);
   updLamp(dt); lensDraw(rdt);
   if (S.scene === 'menu') updMenu(dt);
-  if (gl && S.scene === 'bus') { updBus(dt); renderBus(); } else if (gl && S.opp) render();
+  if (gl && S.scene === 'bus') { updBus(dt); renderBus(); } else if (gl && S.scene === 'squad') { sqFrame(dt); if (!window.LBR.noRender) renderSq(); } else if (gl && S.opp) render();
   requestAnimationFrame(frame);
 }
 
@@ -2343,7 +2345,7 @@ function pickItem(x, y, owner) {
   if (!S.lastVP) return null;
   let best = null, bd = Math.max(38, Math.min(innerWidth, innerHeight) * 0.075);
   for (const it of S.items) {
-    if (!it.vis || it.slot < 0 || (owner && it.owner !== owner)) continue;
+    if (!it.vis || it.slot < 0 || (owner != null && (typeof owner === 'function' ? !owner(it.owner) : it.owner !== owner))) continue;
     const s = screenOf([it.p[0], it.p[1] + 0.03, it.p[2]]); if (s[2] > 1) continue;
     const d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; best = it; }
   }
@@ -2357,9 +2359,11 @@ function hoverInfo(x, y) {
 }
 function onTap(x, y) {
   if (itemRes) { const r = itemRes; itemRes = null; r(); return; }
-  if (stealRes) { const it = pickItem(x, y, 'o'); if (it) { const r = stealRes; stealRes = null; r(it); } return; }
+  if (window.sqTap && window.sqTap(x, y)) return;
+  const sqd = S.scene === 'squad';
+  if (stealRes) { const it = pickItem(x, y, sqd ? (o => o !== SQ.me) : 'o'); if (it) { const r = stealRes; stealRes = null; r(it); } return; }
   if (actRes) {
-    const it = pickItem(x, y, 'p');
+    const it = pickItem(x, y, sqd ? SQ.me : 'p');
     if (it) { const r = actRes; actRes = null; r({ item: it }); return; }
     const s = screenOf(S.gun.pos);
     if (Math.hypot(x - s[0], y - s[1]) < Math.max(120, innerWidth * 0.18)) { const r = actRes; actRes = null; r({ gun: true }); }
@@ -2525,7 +2529,7 @@ function killFx(def, at, tgt) {
       S.cam.fov = Math.max(20, S.cam.fov - 9);
       const p2 = V3.add(at, [rnd(-0.08, 0.08), rnd(-0.06, 0.06), 0.02]);
       burst(p2, 140, me ? [0, 0.4, 0.5] : [0, 0.8, -1], 1.4, 2.8); lensSplash(me ? 8 : 6, j === 1);
-      if (!me) { bigSplats(-1, 2); addSpl(S.opp.k, 2, true); } else bigSplats(1, 2);
+      if (!me) { bigSplats(-1, 2); S.opp && addSpl(S.opp.k, 2, true); } else bigSplats(1, 2);
       S.flashPos = p2; S.flashI = 5;
     }, ms / window.LBR.SPD));
   }
@@ -5743,7 +5747,7 @@ async function showPage(name, instant) {
   curPage = name; pageBusy = false;
   $('joinRow').hidden = true; pageHook(name);
 }
-function pageHook(name) { if (name === 'ach') drawAch(); if (name === 'shop') drawShop(); if (name === 'online') { if (Lobby.on) lbRender(); else lobbyEnter(); } }
+function pageHook(name) { if (name === 'squad' || name === 'mode') { try { sqPageHook(name); } catch (e) { console.error(e); } } if (name === 'ach') drawAch(); if (name === 'shop') drawShop(); if (name === 'online') { if (Lobby.on) lbRender(); else lobbyEnter(); } }
 function menuShow(panel) { showPage('main', true); }
 const TITLE = { want: false, ready: false, done: false };
 function titleGo() {
@@ -5772,7 +5776,7 @@ function wireMenu() {
   $('menuNav').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && curPage === 'main') prev('title'); });
   const go = (page, vign) => { audioInit(); if (pageBusy || trBusy) return; SFX.click && SFX.click(); prev(vign); swing(0.5); showPage(page); };
   $('offBtn').onclick = () => go('story', 'story');
-  $('onlineBtn').onclick = () => { if (!PROF.name) { audioInit(); askName(() => go('online', 'online')); return; } go('online', 'online'); };
+  $('onlineBtn').onclick = () => { if (!PROF.name) { audioInit(); askName(() => go('mode', 'online')); return; } go('mode', 'online'); };
   $('shopBtn').onclick = () => go('shop', 'shop');
   $('achBtn').onclick = () => go('ach', 'title');
   $('howBtn').onclick = () => { audioInit(); if (!trBusy) { prev('how'); openGuide(); } };
@@ -6126,6 +6130,7 @@ function emoUse(id) {
   if (now < EMOCD.lockUntil || now - EMOCD.last < EMOCD.GAP) return;
   EMOCD.hist = EMOCD.hist.filter(t => now - t < EMOCD.WIN); EMOCD.hist.push(now); EMOCD.last = now;
   if (EMOCD.hist.length >= EMOCD.BURST) { EMOCD.lockUntil = now + EMOCD.LOCK; EMOCD.hist = []; emoCdShow(); }
+  if (S.scene === 'squad') { sqEmoSend(id); return; }
   emoShow('p', id);
   try { if (S.multi && S.multi.net && S.multi.net.sendEmo) S.multi.net.sendEmo(id); } catch (e) { }
 }
@@ -6143,7 +6148,7 @@ function emoPickDraw() {
 $('emoBtn').onpointerdown = e => e.stopPropagation();
 $('emoBtn').onclick = e => { e.stopPropagation(); const pk = $('emoPick'); if (pk.hidden) { emoPickDraw(); pk.hidden = false; } else pk.hidden = true; SFX.click && SFX.click(); };
 addEventListener('pointerdown', e => { if (!$('emoPick').hidden && !e.target.closest('#emoUi')) $('emoPick').hidden = true; });
-setInterval(() => { const on = S.scene === 'game' && !S.over && !S.spec; $('emoUi').classList.toggle('on', on); if (!on) { $('emoPick').hidden = true; } }, 300);
+setInterval(() => { const on = (S.scene === 'game' && !S.over && !S.spec) || (S.scene === 'squad' && SQ.on && !SQ.over && SQ.P && SQ.P[SQ.me].human); $('emoUi').classList.toggle('on', on); if (!on) { $('emoPick').hidden = true; } }, 300);
 // ================= lobby: live list of online players + challenges =================
 const LB_ID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const FireLobby = {
@@ -6198,7 +6203,7 @@ const LocalLobby = { // BroadcastChannel version for ?net=local tests
 };
 const Lobby = Net === LocalNet ? LocalLobby : FireLobby;
 Lobby.st = 'idle';
-const ST_TXT = { idle: '대기 중', busy: '매칭 중', game: '대전 중', play: '게임 중', spec: '관전 중' };
+const ST_TXT = { idle: '대기 중', busy: '매칭 중', game: '대전 중', play: '게임 중', spec: '관전 중', sqroom: '스쿼드 대기', sqgame: '스쿼드 중' };
 function roomCode() { return S.multi && !S.multi.spec && S.scene === 'game' && Net.code ? Net.code : ''; }
 function lbRender() {
   if (!Lobby.on) return;
@@ -6225,6 +6230,8 @@ function lbRender() {
   for (const k in keep) keep[k].remove();
 }
 function lbState() {
+  if (S.scene === 'squad') return 'sqgame';
+  if (SQR.code) return 'sqroom';
   if (S.multi && S.multi.spec) return 'spec';
   if (S.multi && S.scene === 'game') return 'game';                       // online match
   if (!$('room').hidden || (INV.cur && INV.cur.acc)) return 'busy';        // matching / connecting
@@ -6239,6 +6246,7 @@ async function lobbyEnter() {
   Lobby.onInv = (from, v) => { if (Lobby.st !== 'idle' || INV.q.some(x => x.from === from)) { Lobby.decline(from); return; } INV.q.push({ from, n: String(v.n || '???').slice(0, 10), ti: titleOf(v.ti) ? v.ti : 'rookie', code: v.code, t0: Date.now() }); invShow(); };
   Lobby.onInvGone = from => { INV.q = INV.q.filter(x => x.from !== from); if (INV.cur && INV.cur.from === from && !INV.cur.acc) { INV.cur = null; invShow(); } };
   Lobby.onErr = e => { $('lbList').innerHTML = ''; const p = document.createElement('p'); p.className = 'lb-empty'; p.textContent = '접속자 목록을 불러오지 못했습니다. ' + e.message; $('lbList').appendChild(p); };
+  try { sqInvWatch(); } catch (e) { }
   try { await Lobby.enter(); lbRender(); }
   catch (e) { Lobby.onErr(e); }
   clearInterval(lbWatch); lbWatch = setInterval(() => { const st = lbState(); if (st !== Lobby.st) { Lobby.st = st; Lobby.write(); lbRender(); } }, 700);
@@ -6367,6 +6375,1412 @@ $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('mGo').cli
 $('roomCancel').onclick = () => { roomTok++; clearInterval(mmTick); try { Net.mmClear && Net.mmClear(); } catch (e) { } try { Lobby.cancelInvite(); } catch (e) { } Net.leave(); if (Net === LocalNet) { Net.taken = false; Net._joined = null; } $('room').hidden = true; $('roomCopy').textContent = '코드 복사'; const ask = $('roomAsk').textContent; mnote(ask === '빠른 매칭' ? '매칭을 취소했습니다.' : ask === '대결 신청' ? '신청을 취소했습니다.' : ask === '대결 수락' ? '연결을 취소했습니다.' : '방을 닫았습니다.'); };
 $('roomCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('roomCode').textContent).then(() => { $('roomCopy').textContent = '복사됨'; }, () => { }); };
 
+/*__SQ_BEGIN__*/
+// ================= SQUAD (4-player) =================
+// ---- tiny DB layer: Firebase RTDB, or a BroadcastChannel fake for ?net=local tests ----
+const SqDB = (() => {
+  if (Net !== LocalNet) return {
+    async init() { await FireNet.init(); this.db = FireNet.db; },
+    r(p) { return this.db.ref(p); },
+    async get(p) { try { return (await this.r(p).once('value')).val(); } catch (e) { throw fbErr(e); } },
+    set(p, v) { return this.r(p).set(v).catch(e => { throw fbErr(e); }); },
+    upd(p, v) { return this.r(p).update(v).catch(e => { throw fbErr(e); }); },
+    del(p) { return this.r(p).remove().catch(() => { }); },
+    push(p, v) { return this.r(p).push(v); },
+    on(p, cb) { const r = this.r(p), f = s => cb(s.val()); r.on('value', f, () => { }); return () => r.off('value', f); },
+    onAdd(p, cb) { const r = this.r(p), f = s => cb(s.key, s.val()); r.on('child_added', f, () => { }); return () => r.off('child_added', f); },
+    async tx(p, fn) { try { const res = await this.r(p).transaction(fn); return { ok: res.committed, v: res.snapshot.val() }; } catch (e) { throw fbErr(e); } },
+    onDis(p, v) { const d = this.r(p).onDisconnect(); return v === null ? d.remove() : d.set(v); },
+    offDis(p) { try { this.r(p).onDisconnect().cancel(); } catch (e) { } },
+    TS() { return firebase.database.ServerValue.TIMESTAMP; }, now() { return FireNet.now(); },
+  };
+  const D = {
+    tree: {}, subs: [], dis: {}, n: 0, ready: null,
+    init() {
+      if (this.ready) return this.ready;
+      this.ch = new BroadcastChannel('lbr-sqdb');
+      this.ch.onmessage = e => this.recv(e.data);
+      addEventListener('pagehide', () => { for (const p in this.dis) this.ch.postMessage({ op: 'set', p, v: this.dis[p] }); });
+      return this.ready = new Promise(res => { this._got = res; this.ch.postMessage({ op: 'hello' }); setTimeout(res, 350); });
+    },
+    split(p) { return p.split('/').filter(Boolean); },
+    get_(p) { let o = this.tree; for (const k of this.split(p)) { if (o == null || typeof o !== 'object') return null; o = o[k]; } return o === undefined ? null : o; },
+    put(p, v) {
+      const ks = this.split(p); if (!ks.length) { this.tree = v || {}; return; }
+      let o = this.tree; const stack = [];
+      for (let i = 0; i < ks.length - 1; i++) { stack.push([o, ks[i]]); if (o[ks[i]] == null || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
+      const last = ks[ks.length - 1];
+      if (v === null || v === undefined) delete o[last]; else o[last] = JSON.parse(JSON.stringify(v));
+      for (let i = stack.length - 1; i >= 0; i--) { const [par, k] = stack[i]; if (par[k] && typeof par[k] === 'object' && !Object.keys(par[k]).length) delete par[k]; }
+    },
+    apply(p, v) { this.put(p, v); this.fire(p); },
+    write(p, v) { this.apply(p, v); this.ch.postMessage({ op: 'set', p, v: v === undefined ? null : v }); },
+    recv(d) {
+      if (d.op === 'hello') this.ch.postMessage({ op: 'tree', tree: this.tree });
+      else if (d.op === 'tree') { if (this._got) { this.tree = d.tree || {}; const g = this._got; this._got = null; g(); for (const s of this.subs) this.fireSub(s); } }
+      else if (d.op === 'set') this.apply(d.p, d.v);
+    },
+    rel(a, b) { const A = this.split(a).join('/'), B = this.split(b).join('/'); return !A || !B || A === B || A.startsWith(B + '/') || B.startsWith(A + '/'); },
+    fire(p) { for (const s of this.subs.slice()) if (this.rel(p, s.p)) this.fireSub(s); },
+    fireSub(s) {
+      const v = this.get_(s.p);
+      if (s.k === 'v') { const j = JSON.stringify(v); if (j !== s.last) { s.last = j; s.cb(v == null ? null : JSON.parse(j)); } }
+      else { const keys = v && typeof v === 'object' ? Object.keys(v).sort() : []; for (const k of keys) if (!s.seen.has(k)) { s.seen.add(k); s.cb(k, JSON.parse(JSON.stringify(v[k]))); } }
+    },
+    async get(p) { await this.init(); const v = this.get_(p); return v == null ? null : JSON.parse(JSON.stringify(v)); },
+    async set(p, v) { await this.init(); this.write(p, v); },
+    async upd(p, o) { await this.init(); for (const k in o) this.write(p + '/' + k, o[k]); },
+    async del(p) { await this.init(); this.write(p, null); },
+    push(p, v) { const k = Date.now().toString(36) + (++this.n).toString(36).padStart(3, '0') + Math.random().toString(36).slice(2, 5); this.write(p + '/' + k, v); return { key: k }; },
+    on(p, cb) { const s = { k: 'v', p, cb, last: undefined }; this.subs.push(s); this.init().then(() => this.fireSub(s)); return () => { this.subs = this.subs.filter(x => x !== s); }; },
+    onAdd(p, cb) { const s = { k: 'a', p, cb, seen: new Set() }; this.subs.push(s); this.init().then(() => this.fireSub(s)); return () => { this.subs = this.subs.filter(x => x !== s); }; },
+    async tx(p, fn) { await this.init(); const cur = this.get_(p), nv = fn(cur == null ? null : JSON.parse(JSON.stringify(cur))); if (nv === undefined) return { ok: false, v: cur }; this.write(p, nv); return { ok: true, v: nv }; },
+    onDis(p, v) { this.dis[p] = v; return Promise.resolve(); },
+    offDis(p) { delete this.dis[p]; },
+    TS() { return Date.now(); }, now() { return Date.now(); },
+  };
+  return D;
+})();
+
+const SQ_CH = ['heath', 'ish', 'greg', 'lei'];
+const SQ_KEYS = ['s0', 's1', 's2', 's3'];
+const SQ_REW = [800, 350, 180, 90], SQ_KILL = 120;
+const SQR = { code: null, room: null, unsub: null, unsubList: null, rooms: {}, invUnsub: null, starting: false };
+
+// ---- injected UI ----
+(function sqInjectUi() {
+  const css = `
+.mode-row{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px}
+.mode-c{flex:1 1 180px;min-height:150px;display:flex;flex-direction:column;align-items:stretch;padding:0;border:2px solid #4a2a24;background:rgba(18,9,8,.82);color:#efe6d8;cursor:pointer;text-align:left;overflow:hidden;transition:border-color .2s,transform .15s}
+.mode-c:hover,.mode-c:focus-visible{border-color:#c0261d;outline:none;transform:translateY(-2px)}
+.mode-c .mc-art{height:96px;display:flex;align-items:flex-start;justify-content:center;gap:0;background:radial-gradient(ellipse at 50% 120%,rgba(160,30,20,.55),transparent 70%),#0c0606;position:relative;overflow:hidden}
+.mode-c .mc-art img{height:300%;width:auto;flex:0 1 auto;min-width:0;object-fit:cover;object-position:50% 0;margin-top:2px;filter:drop-shadow(0 0 6px rgba(0,0,0,.8))}
+.mode-c .mc-art.sq img{height:250%;margin:0 -12px}
+.mode-c .mc-art img.f{transform:scaleX(-1)}
+.mode-c .mc-art .vs{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:22px "Black Han Sans","Noto Sans KR",sans-serif;color:#ff5a4a;text-shadow:0 0 10px #000,0 0 3px #000}
+.mode-c b{display:block;padding:12px 14px 2px;font:24px "Black Han Sans","Noto Sans KR",sans-serif}
+.mode-c small{display:block;padding:0 14px 14px;color:var(--dim);font-size:13px;line-height:1.5}
+.sq-seats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+@media (max-width:560px){.sq-seats{grid-template-columns:repeat(2,1fr)}}
+.sq-seat{border:1px solid #4a2a24;background:rgba(16,8,7,.8);padding:0 0 8px;text-align:center;overflow:hidden;position:relative}
+.sq-seat.me{border-color:#c0261d}.sq-seat.ai{opacity:.72}
+.sq-seat .pt{height:92px;overflow:hidden;background:#0c0606;display:flex;justify-content:center}
+.sq-seat .pt img{height:260%;object-fit:cover;object-position:50% 0}
+.sq-seat .cn{font:15px "Black Han Sans","Noto Sans KR",sans-serif;margin-top:6px;color:#efe6d8}
+.sq-seat .pn{font-size:12px;color:#cdbfa8;min-height:16px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-seat .hb{position:absolute;top:4px;left:4px;font:700 10px var(--ui);background:#8e1a14;color:#fff;padding:1px 5px}
+.sq-set{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap;font-size:14px;color:#d8c8ae}
+.sq-set button{width:34px;height:34px;border:1px solid #6a2a22;background:#1c0e0c;color:#efe6d8;font:700 18px var(--ui);cursor:pointer}
+.sq-set button:disabled{opacity:.35;cursor:default}
+.sq-set b{font:22px "Black Han Sans","Noto Sans KR",sans-serif;min-width:22px;text-align:center;color:#ff7a5a}
+.sq-rt{font:24px "Black Han Sans","Noto Sans KR",sans-serif;margin:6px 0 0}
+.sq-rt small{font:12px var(--ui);color:var(--dim);margin-left:8px}
+.sq-room-row .st{min-width:54px}
+#sqInv{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:60;width:min(92vw,420px)}
+#sqInv[hidden]{display:none}
+#sqHud{position:fixed;inset:0;pointer-events:none;z-index:6;font-family:var(--ui)}
+#sqHud[hidden]{display:none}
+.sqp{position:absolute;transform:translate(-50%,-100%);min-width:96px;padding:5px 10px 6px;background:linear-gradient(180deg,rgba(14,8,7,.82),rgba(8,5,5,.66));border-top:2px solid #3a1d18;color:#efe6d8;text-align:center;white-space:nowrap;transition:border-color .25s,opacity .3s;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.sqp.turn{border-top-color:#ff3a2a;background:linear-gradient(180deg,rgba(70,12,8,.88),rgba(14,6,5,.7))}
+.sqp.out{opacity:.4;filter:grayscale(1)}
+.sqp .nm{display:block;font-weight:700;font-size:12px;max-width:140px;overflow:hidden;text-overflow:ellipsis;margin:0 auto;letter-spacing:.02em}
+.sqp .cn{display:block;font-size:10px;color:#9c8a74;letter-spacing:.08em;margin-top:1px}
+.sqp .pp{display:flex;gap:2px;justify-content:center;margin-top:4px}
+.sqp .pp i{width:11px;height:5px;background:#d0261b;box-shadow:0 0 5px rgba(255,40,30,.45);transform:skewX(-18deg)}
+.sqp .pp i.e{background:#2a1512;box-shadow:none}
+.sqp .ic{display:block;font-size:10px;color:#ffcf7a;margin-top:2px}
+.sqp .ic:empty{display:none}
+.sqp.me{left:14px !important;top:auto !important;bottom:calc(16px + env(safe-area-inset-bottom));transform:none;text-align:left;min-width:120px}
+.sqp.me .pp{justify-content:flex-start}.sqp.me .nm{margin:0}
+#sqTop{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font:16px "Black Han Sans","Noto Sans KR",sans-serif;letter-spacing:.06em;color:#efe6d8;padding:4px 18px 5px;white-space:nowrap;text-shadow:0 2px 8px #000;background:linear-gradient(90deg,transparent,rgba(10,5,5,.78) 18%,rgba(10,5,5,.78) 82%,transparent)}
+#sqTop[hidden]{display:none}
+#sqTop em{font:700 13px var(--ui);font-style:normal;color:#ff6a4a;margin-left:10px;letter-spacing:.04em}
+#sqQuit{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;pointer-events:auto;font:700 11px var(--ui);letter-spacing:.1em;color:#a8977f;background:rgba(12,6,6,.6);border:1px solid #3a201c;padding:6px 10px;cursor:pointer}
+#sqTray{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:flex-end;gap:10px;pointer-events:auto;max-width:96vw}
+#sqTray[hidden]{display:none}
+.sq-items{display:flex;gap:6px;padding:6px;background:rgba(8,5,5,.72);border:1px solid #2e1a16;border-radius:10px;backdrop-filter:blur(3px)}
+.sq-items:empty{display:none}
+.sq-it{position:relative;width:54px;height:54px;padding:0;border:0;border-radius:8px;cursor:pointer;background:radial-gradient(circle at 50% 38%,#3a2a22,#140b09 72%);box-shadow:inset 0 0 0 1px #3a2620;transition:transform .12s,box-shadow .15s}
+.sq-it img{width:100%;height:100%;display:block;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.7))}
+.sq-it::after{content:"";position:absolute;left:8px;right:8px;bottom:3px;height:2px;border-radius:2px;background:var(--rc)}
+.sq-it.sel{transform:translateY(-6px);box-shadow:inset 0 0 0 2px var(--rc),0 6px 16px rgba(0,0,0,.6)}
+.sq-it:active{transform:scale(.94)}
+.sq-gun{width:84px;height:66px;padding:0;border:0;border-radius:10px;cursor:pointer;position:relative;background:radial-gradient(ellipse at 50% 40%,#5a1510,#1a0806 75%);box-shadow:inset 0 0 0 1px #8a2a20,0 0 18px rgba(200,30,20,.35)}
+.sq-gun img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.8))}
+.sq-gun b{position:absolute;left:0;right:0;bottom:3px;font:12px "Black Han Sans","Noto Sans KR",sans-serif;letter-spacing:.12em;color:#ffd9cf;text-shadow:0 1px 3px #000}
+.sq-gun:active{transform:scale(.95)}
+#sqTip{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(88vw,340px);padding:9px 14px 10px;background:rgba(10,6,6,.9);border-left:3px solid var(--rc,#6a2a22);color:#efe6d8;pointer-events:none}
+#sqTip[hidden]{display:none}
+#sqTip b{display:block;font:16px "Black Han Sans","Noto Sans KR",sans-serif;letter-spacing:.03em}
+#sqTip span{display:block;font-size:12px;line-height:1.5;color:#cdbfa8;margin-top:3px}
+#sqTip em{display:block;font-style:normal;font-size:11px;color:#ff8a6a;margin-top:5px;letter-spacing:.06em}
+#sqPick{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 50%,rgba(20,4,3,.55),rgba(4,2,2,.86));animation:sqFade .2s ease-out}
+#sqPick[hidden]{display:none}
+@keyframes sqFade{from{opacity:0}}
+#sqPick h3{margin:0;font:clamp(22px,5vw,30px) "Black Han Sans","Noto Sans KR",sans-serif;letter-spacing:.08em;color:#efe6d8;text-shadow:0 2px 10px #000}
+#sqPick h3 small{display:block;text-align:center;font:12px var(--ui);color:#9c8a74;letter-spacing:.1em;margin-top:4px}
+.sq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(92vw,420px)}
+.sq-grid.n3 .sq-card:last-child{grid-column:1/-1;justify-self:center;width:calc(50% - 6px)}
+.sq-card{position:relative;padding:0;border:0;cursor:pointer;background:none;color:#efe6d8;display:flex;flex-direction:column;align-items:stretch;transition:transform .12s}
+.sq-card .art{height:clamp(110px,22vh,170px);overflow:hidden;display:flex;justify-content:center;background:radial-gradient(ellipse at 50% 100%,rgba(150,24,16,.45),rgba(12,6,5,.2) 70%);border-bottom:2px solid #3a1d18}
+.sq-card .art img{height:240%;object-fit:cover;object-position:50% 0;filter:drop-shadow(0 4px 8px rgba(0,0,0,.7))}
+.sq-card .tag{padding:7px 10px 8px;background:linear-gradient(180deg,#1c0d0b,#0e0706);clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%)}
+.sq-card .tag b{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-card .tag small{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#9c8a74;margin-top:3px;letter-spacing:.04em}
+.sq-card .tag small i{display:inline-block;width:9px;height:4px;margin-left:2px;background:#d0261b;transform:skewX(-18deg)}
+.sq-card .tag small i.e{background:#2e1814}
+.sq-card:hover .art,.sq-card:focus-visible .art{border-bottom-color:#ff3a2a}
+.sq-card:hover .tag,.sq-card:focus-visible .tag{background:linear-gradient(180deg,#3a0f0a,#140806)}
+.sq-card:active{transform:scale(.97)}
+.sq-card.self .art{background:radial-gradient(ellipse at 50% 100%,rgba(90,70,50,.4),rgba(12,6,5,.2) 70%)}
+.sq-card.self .tag b{color:#ffcf7a}
+.sq-card.dis{opacity:.32;pointer-events:none}
+.sq-x{pointer-events:auto;background:none;border:0;color:#9c8a74;font:700 12px var(--ui);letter-spacing:.18em;padding:8px 16px;cursor:pointer}
+.sq-x:hover{color:#efe6d8}
+.sq-items-pick{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:min(92vw,420px)}
+.sq-items-pick .sq-it{width:68px;height:68px}
+.sq-items-pick .sq-it small{position:absolute;left:-6px;right:-6px;top:100%;margin-top:4px;font-size:10px;color:#cdbfa8;text-align:center;white-space:nowrap}
+.sq-items-pick{row-gap:26px;margin-bottom:14px}
+#sqLog{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 38px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;width:min(92vw,520px)}
+#sqLog p{margin:0;font:700 12px var(--ui);letter-spacing:.03em;color:#efe6d8;background:linear-gradient(90deg,transparent,rgba(10,6,6,.78) 14%,rgba(10,6,6,.78) 86%,transparent);padding:3px 26px;animation:sqLogIn .25s ease-out;transition:opacity .6s}
+#sqLog p.e{color:#e6c8ff}#sqLog p.r{color:#c8dcff}#sqLog p.k{color:#ffb4a6}
+@keyframes sqLogIn{from{opacity:0;transform:translateY(-6px)}}
+#sqOut{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:34px "Black Han Sans","Noto Sans KR",sans-serif;letter-spacing:.2em;color:#ff4a3a;text-shadow:0 0 18px rgba(0,0,0,.9);text-align:center}
+#sqOut small{display:block;font:12px var(--ui);letter-spacing:.06em;color:#cdbfa8;margin-top:8px}
+#sqOut[hidden]{display:none}
+@media (max-aspect-ratio:1/1){.sqp.me{bottom:calc(96px + env(safe-area-inset-bottom))}}
+.sq-rank{list-style:none;padding:0;margin:12px auto 0;max-width:340px;text-align:left}
+.sq-rank li{display:flex;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid #3a201c;font-size:14px}
+.sq-rank li b{width:34px;color:#ff7a5a;font:20px "Black Han Sans","Noto Sans KR",sans-serif}
+.sq-rank li.me{background:rgba(140,30,20,.25)}
+.sq-rank li small{margin-left:auto;color:#a8977f}
+`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const port = (k, flip) => `<img src="${IMG[CH[k].tex === 'lIdle' ? 'lIdle' : CH[k].tex]}" alt=""${flip ? ' class="f"' : ''}>`;
+  $('pgOn').insertAdjacentHTML('beforebegin', `
+    <div class="page" id="pgMode" hidden>
+      <button class="back" data-back>◂ 뒤로</button>
+      <p class="pg-en">ONLINE</p><h2 class="pg-title">온라인 · 모드 선택</h2>
+      <div class="mode-row">
+        <button class="mode-c" id="modeDuel"><div class="mc-art">${port('heath')}${port('ish', true)}<span class="vs">VS</span></div><b>듀얼전</b><small>1 대 1 · 빠른 매칭, 친구와 대전, 관전</small></button>
+        <button class="mode-c" id="modeSquad"><div class="mc-art sq">${port('heath')}${port('ish')}${port('greg')}${port('lei')}</div><b>스쿼드전</b><small>4인 난투 · 방을 만들거나 참가 · 빈 자리는 하드 AI</small></button>
+      </div>
+    </div>
+    <div class="page" id="pgSq" hidden>
+      <button class="back" data-back>◂ 뒤로</button>
+      <p class="pg-en">SQUAD</p><h2 class="pg-title">스쿼드전</h2>
+      <div id="sqList">
+        <button class="sbtn" id="sqNew"><b>방 만들기</b><small>4인 · 체력 5 · 시계 방향 · 빈 자리는 하드 AI</small></button>
+        <p class="sublbl">열린 방</p>
+        <div class="lb" id="sqRooms"><p class="lb-empty">불러오는 중…</p></div>
+      </div>
+      <div id="sqRoom" hidden>
+        <p class="sq-rt" id="sqRT"></p>
+        <div class="sq-seats" id="sqSeats"></div>
+        <div class="sq-set" id="sqSetRow">라운드마다 아이템 보급 <button id="sqSupM">−</button><b id="sqSup">2</b><button id="sqSupP">+</button>개 <span id="sqSetNote"></span></div>
+        <div class="mrow"><button class="big-btn" id="sqGo">시작</button><button class="big-btn" id="sqLeave">나가기</button></div>
+      </div>
+      <p class="mnote" id="sqNote"></p>
+      <p class="sublbl lb-head">접속 중인 관리자 <span class="lb-dot"></span><span id="sqUCnt">-</span></p>
+      <div class="lb" id="sqUsers"><p class="lb-empty">불러오는 중…</p></div>
+    </div>`);
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="sqInv" hidden><div class="inv-card"><p class="inv-k">— 스쿼드 초대 —</p><p class="inv-n"><b id="sqInvName"></b>님이 스쿼드전에 초대했습니다</p><p class="inv-s" id="sqInvS"></p>
+      <div class="inv-row"><button class="big-btn" id="sqInvOk">참가</button><button class="big-btn" id="sqInvNo">거절</button></div></div></div>
+    <div id="sqHud" hidden><div id="sqPlates"></div><div id="sqTop"></div><div id="sqLog"></div><button id="sqQuit">나가기</button>
+      <div id="sqOut" hidden></div><div id="sqBar" hidden></div><div id="sqChoice" hidden></div></div>`);
+  PAGES.mode = 'pgMode'; PAGES.squad = 'pgSq';
+})();
+
+$('modeDuel').onclick = () => { audioInit(); SFX.click && SFX.click(); showPage('online'); };
+$('modeSquad').onclick = () => { audioInit(); SFX.click && SFX.click(); showPage('squad'); };
+function sqNote(t) { $('sqNote').textContent = t || ''; }
+function sqGenCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+let sqUsersT = null;
+async function sqPageHook(name) {
+  if (name !== 'squad') return;
+  if (!Lobby.on) { try { lobbyEnter(); } catch (e) { } }
+  try { await SqDB.init(); } catch (e) { sqNote(e.message); return; }
+  if (!SQR.unsubList) SQR.unsubList = SqDB.on('sq', v => { SQR.rooms = v || {}; sqDrawRooms(); });
+  sqInvWatch();
+  clearInterval(sqUsersT); sqUsersT = setInterval(sqDrawUsers, 1000); sqDrawUsers(); sqDrawRooms();
+}
+function sqDrawRooms() {
+  const box = $('sqRooms'); if (!box) return;
+  const now = SqDB.now(), list = Object.entries(SQR.rooms || {}).filter(([k, r]) => r && r.st === 'wait' && r.seats && now - (r.t || 0) < 3600e3);
+  box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<p class="lb-empty">열린 방이 없습니다. 방을 만들어 보세요!</p>'; return; }
+  for (const [code, r] of list) {
+    const n = SQ_KEYS.filter(k => r.seats[k]).length, el = document.createElement('div'); el.className = 'lb-row sq-room-row';
+    el.innerHTML = `<span class="nm">${esc(String(r.hn || '???').slice(0, 10))}님의 방</span><span class="tw"><small>보급 ${r.sup ?? 2}개</small></span><span class="st idle">${n}/4</span><button>참가</button>`;
+    const b = el.querySelector('button'); b.disabled = n >= 4 || !!SQR.code; b.onclick = () => sqJoin(code);
+    box.appendChild(el);
+  }
+}
+function sqDrawUsers() {
+  const box = $('sqUsers'); if (!box || curPage !== 'squad') return;
+  const us = Lobby.on && Lobby.users ? Lobby.users() : [];
+  $('sqUCnt').textContent = us.length + 1;
+  const r = SQR.room, free = r && SQ_KEYS.some(k => !(r.seats || {})[k]);
+  box.innerHTML = '';
+  if (!us.length) { box.innerHTML = '<p class="lb-empty">지금은 나 혼자입니다.</p>'; return; }
+  for (const u of us) {
+    const el = document.createElement('div'); el.className = 'lb-row';
+    el.innerHTML = `<span class="nm">${nkHtml(u.n, u.ti)}</span><span class="tw">${tbHtml(u.ti)}</span><span class="st ${u.st}">${ST_TXT[u.st] || '대기 중'}</span><button>초대</button>`;
+    const b = el.querySelector('button'), inRoom = r && SQ_KEYS.some(k => r.seats && r.seats[k] && r.seats[k].id === u.id);
+    if (inRoom) { b.textContent = '참가 중'; b.disabled = true; }
+    else b.disabled = !SQR.code || !free || u.st !== 'idle' || (SQR.sent && SQR.sent[u.id] > Date.now() - 15000);
+    b.onclick = () => sqInvite(u);
+    box.appendChild(el);
+  }
+}
+function sqDrawRoom() {
+  const r = SQR.room; $('sqList').hidden = !!SQR.code; $('sqRoom').hidden = !SQR.code;
+  if (!r) return;
+  const host = r.h === LB_ID;
+  $('sqRT').innerHTML = `${esc(String(r.hn || '').slice(0, 10))}님의 방<small>코드 ${SQR.code}</small>`;
+  const box = $('sqSeats'); box.innerHTML = '';
+  SQ_KEYS.forEach((k, i) => {
+    const s = (r.seats || {})[k], c = CH[SQ_CH[i]], el = document.createElement('div');
+    el.className = 'sq-seat' + (s && s.id === LB_ID ? ' me' : '') + (s ? '' : ' ai');
+    el.innerHTML = `${i === 0 ? '<span class="hb">방장</span>' : ''}<div class="pt"><img src="${IMG[c.tex]}" alt=""></div><div class="cn">${c.name}</div><div class="pn">${s ? nkHtml(s.n, s.ti) : 'AI (하드) 대기'}</div>`;
+    box.appendChild(el);
+  });
+  $('sqSup').textContent = r.sup ?? 2;
+  $('sqSupM').disabled = !host || (r.sup ?? 2) <= 0; $('sqSupP').disabled = !host || (r.sup ?? 2) >= 4;
+  $('sqSetNote').textContent = host ? '' : '(방장만 바꿀 수 있어요)';
+  $('sqGo').hidden = !host; $('sqGo').textContent = SQ_KEYS.every(k => (r.seats || {})[k]) ? '시작' : `시작 (빈 자리 ${SQ_KEYS.filter(k => !(r.seats || {})[k]).length}개 → AI)`;
+  sqDrawUsers();
+}
+function sqWatchRoom(code) {
+  SQR.unsub && SQR.unsub();
+  SQR.unsub = SqDB.on('sq/' + code, v => {
+    if (SQR.code !== code) return;
+    if (!v) { sqLeaveRoom(true); sqNote('방이 사라졌습니다.'); return; }
+    SQR.room = v;
+    if (!SQ_KEYS.some(k => v.seats && v.seats[k] && v.seats[k].id === LB_ID)) { sqLeaveRoom(true); sqNote('방에서 나왔습니다.'); return; }
+    if (v.st === 'play' && v.seed && !SQR.starting) { SQR.starting = true; sqBoot(code, v); return; }
+    sqDrawRoom();
+  });
+}
+function mySeatEntry() { return { id: LB_ID, n: myName(), ti: myTitle(), sk: myLoadout() }; }
+async function sqCreate() {
+  if (SQR.code || trBusy) return; audioInit(); SFX.click && SFX.click(); sqNote('');
+  if (!PROF.name) { askName(sqCreate); return; }
+  try {
+    await SqDB.init();
+    let code = null;
+    for (let i = 0; i < 6 && !code; i++) { const c = sqGenCode(), res = await SqDB.tx('sq/' + c, cur => cur ? undefined : { h: LB_ID, hn: myName(), st: 'wait', sup: 2, t: SqDB.TS(), seats: { s0: mySeatEntry() } }); if (res.ok) code = c; }
+    if (!code) throw new Error('방을 만들지 못했어요. 다시 시도해 주세요.');
+    SqDB.onDis('sq/' + code, null);
+    SQR.code = code; SQR.seat = 0; SQR.starting = false; sqWatchRoom(code); sqDrawRoom();
+  } catch (e) { sqNote(e.message); }
+}
+async function sqJoin(code) {
+  if (SQR.code || trBusy) return; audioInit(); SFX.click && SFX.click(); sqNote('');
+  if (!PROF.name) { askName(() => sqJoin(code)); return; }
+  try {
+    await SqDB.init();
+    let seat = -1;
+    await SqDB.get('sq/' + code);
+    const res = await SqDB.tx('sq/' + code + '/seats', cur => {
+      seat = -1; if (!cur) return {};
+      for (const k of SQ_KEYS) if (cur[k] && cur[k].id === LB_ID) { seat = SQ_KEYS.indexOf(k); return cur; }
+      const k = SQ_KEYS.find(k => !cur[k]); if (!k) return undefined;
+      seat = SQ_KEYS.indexOf(k); cur[k] = mySeatEntry(); return cur;
+    });
+    const st = await SqDB.get('sq/' + code + '/st');
+    if (!res.ok || seat < 0 || st !== 'wait') throw new Error('방이 꽉 찼거나 이미 시작했어요.');
+    SqDB.onDis('sq/' + code + '/seats/' + SQ_KEYS[seat], null);
+    SQR.code = code; SQR.seat = seat; SQR.starting = false; sqWatchRoom(code); sqDrawRoom();
+  } catch (e) { sqNote(e.message); }
+}
+function sqLeaveRoom(silent) {
+  const code = SQR.code; if (!code) return;
+  SQR.unsub && SQR.unsub(); SQR.unsub = null;
+  if (!silent || (SQR.room && SQR.room.st === 'wait')) {
+    if (SQR.room && SQR.room.h === LB_ID) { SqDB.offDis('sq/' + code); SqDB.del('sq/' + code); }
+    else if (SQR.seat >= 0) { SqDB.offDis('sq/' + code + '/seats/' + SQ_KEYS[SQR.seat]); SqDB.del('sq/' + code + '/seats/' + SQ_KEYS[SQR.seat]); }
+  }
+  SQR.code = null; SQR.room = null; SQR.seat = -1; sqDrawRoom(); sqDrawRooms();
+}
+async function sqInvite(u) {
+  if (!SQR.code) return; SFX.click && SFX.click();
+  SQR.sent = SQR.sent || {}; SQR.sent[u.id] = Date.now();
+  SqDB.set('sqinv/' + u.id + '/' + LB_ID, { n: myName(), ti: myTitle(), code: SQR.code, t: SqDB.TS() });
+  SqDB.onDis('sqinv/' + u.id + '/' + LB_ID, null);
+  sqNote(`${u.n}님에게 초대를 보냈습니다.`); sqDrawUsers();
+  setTimeout(() => { SqDB.del('sqinv/' + u.id + '/' + LB_ID); }, 20000);
+}
+let sqInvCur = null, sqInvQ = [];
+function sqInvWatch() {
+  if (SQR.invUnsub) return;
+  SqDB.init().then(() => {
+    SQR.invUnsub = SqDB.on('sqinv/' + LB_ID, v => {
+      const now = SqDB.now(); sqInvQ = Object.entries(v || {}).filter(([k, x]) => x && x.code && now - (x.t || now) < 25000).map(([k, x]) => ({ from: k, n: String(x.n || '???').slice(0, 10), ti: titleOf(x.ti) ? x.ti : 'rookie', code: x.code }));
+      if (sqInvCur && !sqInvQ.some(x => x.from === sqInvCur.from)) { sqInvCur = null; $('sqInv').hidden = true; }
+      sqInvShow();
+    });
+  }).catch(() => { });
+}
+function sqInvShow() {
+  if (sqInvCur) return;
+  const busy = SQR.code || S.scene === 'game' || S.scene === 'squad' || !$('room').hidden;
+  const c = sqInvQ[0]; if (!c) { $('sqInv').hidden = true; return; }
+  if (busy) { SqDB.del('sqinv/' + LB_ID + '/' + c.from); return; }
+  sqInvCur = c; $('sqInvName').innerHTML = nkHtml(c.n, c.ti); $('sqInvS').textContent = `방 코드 ${c.code} · 4인 난투`; $('sqInv').hidden = false;
+  SFX.shimmer && SFX.shimmer();
+}
+$('sqInvNo').onclick = () => { const c = sqInvCur; if (!c) return; SFX.click && SFX.click(); sqInvCur = null; $('sqInv').hidden = true; SqDB.del('sqinv/' + LB_ID + '/' + c.from); };
+$('sqInvOk').onclick = async () => {
+  const c = sqInvCur; if (!c) return; sqInvCur = null; $('sqInv').hidden = true; SqDB.del('sqinv/' + LB_ID + '/' + c.from);
+  if (S.scene === 'menu' && curPage !== 'squad') { if (!$('start').hidden) showPage('squad'); }
+  await sqJoin(c.code); if (SQR.code && curPage !== 'squad') showPage('squad');
+};
+$('sqNew').onclick = sqCreate;
+$('sqLeave').onclick = () => { SFX.click && SFX.click(); sqLeaveRoom(false); sqNote(''); };
+$('sqSupM').onclick = () => { const r = SQR.room; if (r && r.h === LB_ID && (r.sup ?? 2) > 0) SqDB.set('sq/' + SQR.code + '/sup', (r.sup ?? 2) - 1); };
+$('sqSupP').onclick = () => { const r = SQR.room; if (r && r.h === LB_ID && (r.sup ?? 2) < 4) SqDB.set('sq/' + SQR.code + '/sup', (r.sup ?? 2) + 1); };
+$('sqGo').onclick = async () => {
+  const r = SQR.room; if (!r || r.h !== LB_ID || SQR.starting) return; audioInit(); SFX.rack && SFX.rack();
+  const seed = (Math.random() * 2 ** 31) | 0 || 1;
+  await SqDB.upd('sq/' + SQR.code, { seed, st: 'play', t: SqDB.TS() });
+};
+// leave the squad page -> leave the waiting room
+for (const b of document.querySelectorAll('#pgSq [data-back]')) b.addEventListener('click', () => { if (SQR.code && !SQR.starting) sqLeaveRoom(false); clearInterval(sqUsersT); });
+
+// ================= squad game =================
+const SQ = { on: false };
+const SEAT_R = 1.62, SQ_TR = 1.3, SQ_TURN_S = 45;
+const SEAT_TH = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
+function sqRel(s) { return (s - SQ.me + 4) % 4; }
+function rotY(th, v) { const c = Math.cos(th), sn = Math.sin(th); return [c * v[0] + sn * v[2], v[1], -sn * v[0] + c * v[2]]; }
+function seatTh(s) { return SEAT_TH[sqRel(s)]; }
+function seatBase(s) { return rotY(seatTh(s), [0, 0, SEAT_R]); }
+function sqSlotPos(s, i) { const col = [-0.55, -0.37, 0.37, 0.55][i % 4], row = [0.8, 0.99][Math.floor(i / 4)]; const v = rotY(seatTh(s), [col, 0, row]); return [v[0], TOP, v[2]]; }
+const SQ_SLOT_ORDER = [1, 2, 0, 3, 5, 6, 4, 7];
+function sqFreeSlot(s) { const used = new Set(S.items.filter(it => it.owner === s && it.slot >= 0).map(it => it.slot)); for (const i of SQ_SLOT_ORDER) if (!used.has(i)) return i; return -1; }
+function sqItemsOf(s) { return S.items.filter(it => it.owner === s && it.slot >= 0); }
+const EYE = () => [0, 1.42, SEAT_R + 0.14];
+function buildRoomSq() {
+  const g = Geo(), r = SQ_TR;
+  cyl(g, M4.T(0, 0.475, 0), 10, r, 0.95, 64, false);
+  cyl(g, M4.T(0, 0.95, 0), 10, r + 0.012, 0.03, 64, true);
+  cyl(g, M4.T(0, 0.31, 0), 10, r + 0.016, 0.04, 64, false);
+  cyl(g, M4.T(0, 0.64, 0), 10, r + 0.016, 0.04, 64, false);
+  quad(g, M4.id(), 11, [-9, 0, -9], [-9, 0, 9], [9, 0, 9], [9, 0, -9], [0, 1, 0]);
+  const Wd = 4.6, Hh = 4;
+  quad(g, M4.id(), 12, [-Wd, 0, -Wd], [Wd, 0, -Wd], [Wd, Hh, -Wd], [-Wd, Hh, -Wd], [0, 0, 1]);
+  quad(g, M4.id(), 12, [-Wd, 0, Wd], [-Wd, 0, -Wd], [-Wd, Hh, -Wd], [-Wd, Hh, Wd], [1, 0, 0]);
+  quad(g, M4.id(), 12, [Wd, 0, -Wd], [Wd, 0, Wd], [Wd, Hh, Wd], [Wd, Hh, -Wd], [-1, 0, 0]);
+  quad(g, M4.id(), 12, [Wd, 0, Wd], [-Wd, 0, Wd], [-Wd, Hh, Wd], [Wd, Hh, Wd], [0, 0, -1]);
+  return upload(g);
+}
+function buildSlotsSq() {
+  const g = Geo(), sz = 0.16, t = 0.005;
+  for (let rel = 0; rel < 4; rel++) for (let i = 0; i < 8; i++) {
+    const col = [-0.55, -0.37, 0.37, 0.55][i % 4], row = [0.8, 0.99][Math.floor(i / 4)], th = SEAT_TH[rel];
+    const base = M4.mul(M4.Ry(th), M4.T(col, TOP + 0.0008, row));
+    box(g, M4.mul(base, M4.T(0, 0, -sz / 2)), 48, sz, 0.0015, t); box(g, M4.mul(base, M4.T(0, 0, sz / 2)), 48, sz, 0.0015, t);
+    box(g, M4.mul(base, M4.T(-sz / 2, 0, 0)), 48, t, 0.0015, sz); box(g, M4.mul(base, M4.T(sz / 2, 0, 0)), 48, t, 0.0015, sz);
+  }
+  return upload(g);
+}
+let meshRoomSq = null, meshSlotsSq = null;
+
+// ---- per-seat sprite + gun placement ----
+function sqSeatPt(s) { if (s === SQ.me) return EYE(); const sp = SQ.P[s].spr; return [sp.x, 1.4, sp.z]; }
+function sprYawTo(sp, pt) { return Math.atan2(pt[0] - sp.x, pt[2] - sp.z); }
+function seatFrame(s) { // duel space (sprite at (0,0,OPP_Z), facing +z) -> world
+  const sp = SQ.P[s].spr; return M4.mul(M4.T(sp.x, 0, sp.z), M4.mul(M4.Ry(sp.ry || 0), M4.T(0, 0, -OPP_Z)));
+}
+function ptW(s, p) { return M4.pt(seatFrame(s), p); }
+function toDuel(s, w) { const sp = SQ.P[s].spr, d = [w[0] - sp.x, w[1], w[2] - sp.z], v = rotY(-(sp.ry || 0), d); return [v[0], v[1], v[2] + OPP_Z]; }
+function poseW(s, pose) { const m = M4.mul(seatFrame(s), Q.toM(pose.q, pose.pos)); return { space: 'world', pos: [m[12], m[13], m[14]], q: Q.fromM(m) }; }
+function headW(s) { if (s === SQ.me) return EYE(); const c = SQ.P[s].c, sp = SQ.P[s].spr; return ptW(s, [c.headX, (c.head || 1.8) - 0.08 + (sp.y || 0), OPP_Z]); }
+function presentW(s) { if (s === SQ.me) return M4.pt(curCamWorld, [0.03, -0.1, -0.55]); const c = SQ.P[s].c; return ptW(s, [c.headX * 0.6 + 0.12, 1.32, OPP_Z + 0.45]); }
+function mouthW(s) { if (s === SQ.me) return M4.pt(curCamWorld, [0, -0.07, -0.13]); const c = SQ.P[s].c; return ptW(s, [c.headX, c.chin + 0.04, OPP_Z + 0.08]); }
+function earW(s) { if (s === SQ.me) return M4.pt(curCamWorld, [0.16, -0.04, -0.26]); const c = SQ.P[s].c; return ptW(s, [c.headX + 0.22, c.head - 0.05, OPP_Z + 0.1]); }
+function handsW(s) { const c = SQ.P[s].c; return ptW(s, [c.headX * 0.5, 1.12, OPP_Z + 0.14]); }
+function sqHoldPose(s) { const A = SQ.P[s].c.art; return poseW(s, { pos: [A.holdPiv[0], A.holdPiv[1], OPP_Z + 0.1], q: Q.basis(A.holdDir, [0, 1, 0]) }); }
+function sqAimMePose(s) {
+  const A = SQ.P[s].c.art, cp = toDuel(s, EYE());
+  let piv = [A.aimPiv[0], A.aimPiv[1], OPP_Z + 0.14];
+  if (A.aimNear) { piv = V3.lerp(piv, cp, A.aimNear * 0.92); return poseW(s, { pos: piv, q: Q.basis(V3.sub(V3.add(cp, A.aimOff || [0, 0, 0]), piv), [0, 1, 0]) }); }
+  return poseW(s, { pos: piv, q: Q.basis(V3.sub(V3.add(cp, A.aimOff || [0.12, -0.08, 0]), piv), [0, 1, 0]) });
+}
+function sqAimAtPose(s, tg) { // aiming at someone who is not the viewer: gun out of the fist, pointed at their head
+  const A = SQ.P[s].c.art, tp = toDuel(s, headW(tg)), piv = [A.aimPiv[0], A.aimPiv[1], OPP_Z + 0.2];
+  return poseW(s, { pos: piv, q: Q.basis(V3.sub(tp, piv), [0, 1, 0]) });
+}
+function sqSelfPose(s) {
+  const c = SQ.P[s].c, A = c.art;
+  if (A.self) { const dir = V3.norm([A.sdir[0], A.sdir[1], -0.06]), up = V3.norm([0, 0.06, 1]), muz = [A.muz[0], A.muz[1], OPP_Z + 0.07]; return poseW(s, { pos: V3.sub(V3.sub(muz, V3.mul(dir, MUZ[0])), V3.mul(Q.basisY(dir, up), MUZ[1])), q: Q.basis(dir, up) }); }
+  const dir = V3.norm([0.15, 1, -0.5]), muz = [c.headX + 0.02, c.chin - 0.02, OPP_Z + 0.12];
+  return poseW(s, { pos: V3.sub(muz, V3.mul(dir, MUZ[0])), q: Q.basis(dir, [0, 0, 1]) });
+}
+function sqSetTex(s, name) { const p = SQ.P[s], A = p.c.art, t = name === 'idle' ? p.c.tex : name === 'idleX' ? p.c.texX : A[name] || p.c.tex; if (p.spr.tex !== t) { p.spr.tex = t; p.spr.jit = 0.5; } }
+// shooter and target turn to face each other
+async function sqFace(pairs, ms = 260) {
+  const list = pairs.filter(([s]) => s !== SQ.me && SQ.P[s].alive).map(([s, t]) => { const sp = SQ.P[s].spr; sp.faceP = t == null ? null : sqSeatPt(t); const bb = sprYawTo(sp, EYE()); let to = sprYawTo(sp, sp.faceP || EYE()), dd = to - bb; while (dd > Math.PI) dd -= Math.PI * 2; while (dd < -Math.PI) dd += Math.PI * 2; to = bb + Math.max(-0.55, Math.min(0.55, dd)); let from = sp.ry; while (to - from > Math.PI) from += Math.PI * 2; while (from - to > Math.PI) from -= Math.PI * 2; return { sp, from, to }; });
+  if (!list.length) return;
+  await tw(ms, e => { for (const q of list) q.sp.ry = q.from + (q.to - q.from) * e; }, E.inout);
+}
+
+// ---- frame + render ----
+function sqFrame(dt) {
+  if (!SQ.on) return;
+  for (const p of SQ.P) {
+    const sp = p.spr; sp.jit *= Math.exp(-dt * 10);
+    if (p.spurt > 0 && sp.vis && p.s !== SQ.me) {   // fountain from the neck after a head shot
+      p.spurt -= dt; const pulse = Math.max(0, Math.sin(S.t * 15)), nk = ptW(p.s, [p.c.headX, p.c.chin - 0.05 + (sp.y || 0), OPP_Z + 0.03]), up = rotY(sp.ry || 0, [0, 0, 1]);
+      const spc = btv('pc'); for (let i = 0; i < 4; i++) S.parts.push({ stc: btv('st'), tab: btv('tab'), add: !!bt().add, p: V3.add(nk, [rnd(-0.03, 0.03), 0, rnd(-0.03, 0.03)]), v: V3.add([rnd(-0.3, 0.3), 0.6 + 2.2 * pulse * rnd(0.6, 1), rnd(-0.3, 0.3)], V3.mul(up, rnd(-0.15, 0.45))), s: rnd(0.006, 0.016), c: [spc[0] * 0.9, spc[1] * 0.9, spc[2] * 0.9, 1], life: 2.5 });
+    }
+  }
+  if (S.dq.vis) S.dq.ry = sprYawTo(S.dq, EYE());
+  for (const it of S.items) if (it.wornS != null) { const sp = SQ.P[it.wornS].spr; it.vis = sp.vis; if (it.wornAt) it.p = ptW(it.wornS, it.wornAt); }
+  const g = S.camGoal.hf || 0; S.cam.hf = (S.cam.hf || 0) + (g - (S.cam.hf || 0)) * (1 - Math.exp(-dt * 5.5));
+  sqHudPos();
+}
+function renderSq() {
+  const c = S.cam; let pos = c.pos.slice(), ta = c.ta.slice();
+  const sh = S.shake + S.tremble * 0.25;
+  if (sh > 0) { pos = V3.add(pos, [rnd(-1, 1) * 0.02 * sh, rnd(-1, 1) * 0.02 * sh, 0]); ta = V3.add(ta, [rnd(-1, 1) * 0.04 * sh, rnd(-1, 1) * 0.04 * sh, 0]); }
+  const b = M4.basis(pos, ta, [0, 1, 0]);
+  if (S.roll) { const cr = Math.cos(S.roll), sr = Math.sin(S.roll), x = b.x, y = b.y; b.x = V3.add(V3.mul(x, cr), V3.mul(y, sr)); b.y = V3.sub(V3.mul(y, cr), V3.mul(x, sr)); }
+  curView = M4.view(pos, b); curCamWorld = M4.world(pos, b);
+  const asp = W / H, tv = Math.tan(c.fov * Math.PI / 360) * (asp < 1 ? Math.min(1.7, 1.15 / asp) : 1), th = Math.max(tv, c.hf > 1 ? Math.tan(c.hf * Math.PI / 360) / asp : 0);
+  const fovE = Math.min(2 * Math.atan(th), 1.95);
+  const proj = M4.persp(fovE, asp, 0.03, 30), VP = M4.mul(proj, curView); S.fovE = fovE;
+  const gunM = gunWorldM(), shells = shellModels();
+  const sprs = [];
+  for (const p of SQ.P) { if (p.s === SQ.me || !p.spr.vis || !tex[p.spr.tex]) continue; const m = sprModelOf(p.spr, SQ.gunBy === p.s); if (m) sprs.push({ q: p.spr, m, k: p.k, s: p.s }); }
+  if (S.dq.vis && tex[S.dq.tex]) { const m = sprModelOf(S.dq, false); if (m) sprs.push({ q: S.dq, m, k: null, s: -1 }); }
+  const objs = [];
+  for (const it of S.items) if (it.vis) { const ks = cosOf('item', ((SQ.P[it.owner] || {}).sk || {}).item); objs.push([ITEM_MESH[it.d.id], itemModel(it), ks ? ks.st : 0]); }
+  for (const bx of S.boxes) objs.push(...boxModels(bx));
+  const holder = SQ.gunBy >= 0 ? SQ.P[SQ.gunBy] : null;
+  const gSkin = cosOf('gun', ((holder || SQ.P[0]).sk || {}).gun), tSkin = cosOf('table', (SQ.P[0].sk || {}).table), gParts = gSkin && gSkin.parts ? gSkin.parts.map(k => GUN_PARTS[k]) : [];
+  const flick = 0.96 + 0.04 * Math.sin(S.t * 13.1) * Math.sin(S.t * 3.7);
+  // shadows
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shFB); gl.viewport(0, 0, SHN, SHN);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
+  gl.useProgram(PD.p); gl.uniformMatrix4fv(PD.u.uLVP, false, LVP);
+  drawMesh(PD, meshRoomSq, M4.id()); drawMesh(PD, meshProps, M4.id()); drawMesh(PD, meshGun, gunM); for (const pm of gParts) drawMesh(PD, pm, gunM);
+  for (const s of shells) drawMesh(PD, s.mesh, s.m);
+  for (const [mesh, m] of objs) drawMesh(PD, mesh, m);
+  if (sprs.length) { gl.useProgram(PDS.p); gl.uniformMatrix4fv(PDS.u.uLVP, false, LVP);
+    for (const sp of sprs) { gl.uniformMatrix4fv(PDS.u.uModel, false, sp.m); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[sp.q.tex].t); gl.uniform1i(PDS.u.uTex, 0); gl.bindVertexArray(sprVAO); gl.drawArrays(gl.TRIANGLES, 0, 6); } }
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  // main
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFB); gl.viewport(0, 0, W, H);
+  gl.clearColor(0.004, 0.003, 0.003, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(PM.p); gl.uniformMatrix4fv(PM.u.uVP, false, VP); lightUniforms(PM, flick);
+  gl.uniform1f(PM.u.uGlow, 0); gl.uniform1f(PM.u.uTime, S.t); gl.uniform1f(PM.u.uGunBlood, 0); bindBlood();
+  gl.uniform1i(PM.u.uGS, 0); gl.uniform1i(PM.u.uIS, 0); gl.uniform1i(PM.u.uTS, tSkin ? tSkin.st : 0);
+  gl.uniform1f(PM.u.uReel, 0); gl.uniform1i(PM.u.uReelPat, 0); gl.uniform3fv(PM.u.uNeon, [2.6, 0.4, 0.9]);
+  drawMesh(PM, meshRoomSq, M4.id()); gl.uniform1i(PM.u.uTS, 0); drawMesh(PM, meshProps, M4.id()); drawMesh(PM, meshLamp, LAMPM);
+  drawMesh(PM, meshSlotsSq, M4.id());
+  for (const s of shells) drawMesh(PM, s.mesh, s.m);
+  for (const [mesh, m, ks] of objs) { if (ks) gl.uniform1i(PM.u.uIS, ks); drawMesh(PM, mesh, m); if (ks) gl.uniform1i(PM.u.uIS, 0); }
+  gl.uniform1i(PM.u.uGS, gSkin ? gSkin.st : 0);
+  gl.uniform1f(PM.u.uGlow, S.glow); gl.uniform1f(PM.u.uGunBlood, S.gunBlood); gl.uniform1f(PM.u.uHeat, Math.min(1.2, S.heat));
+  drawMesh(PM, meshGun, gunM); for (const pm of gParts) drawMesh(PM, pm, gunM);
+  gl.uniform1f(PM.u.uGlow, 0); gl.uniform1i(PM.u.uGS, 0);
+  // front-hand layer for the seat holding the gun (gun sits between body and fingers)
+  if (holder && holder.s !== SQ.me) {
+    const sp = sprs.find(x => x.s === holder.s), A = holder.c.art, ht = A && A.hands && A.hands[holder.spr.tex];
+    if (sp && ht && tex[ht]) {
+      const m0 = sp.m, cp = [curCamWorld[12], curCamWorld[13], curCamWorld[14]], p0 = [m0[12], m0[13], m0[14]];
+      const d = Math.hypot(...V3.sub(p0, cp)), k = (d - 0.24) / d;
+      sprs.push({ q: Object.assign({}, holder.spr, { tex: ht }), m: M4.mul(M4.T(...cp), M4.mul(M4.S(k, k, k), M4.mul(M4.T(-cp[0], -cp[1], -cp[2]), m0))), k: holder.k, s: holder.s });
+    }
+  }
+  if (sprs.length) {
+    gl.useProgram(PS.p); gl.uniformMatrix4fv(PS.u.uVP, false, VP); lightUniforms(PS, flick);
+    for (const sp of sprs) {
+      gl.uniformMatrix4fv(PS.u.uModel, false, sp.m);
+      gl.uniform3fv(PS.u.uNrm, V3.norm([sp.m[8], sp.m[9], sp.m[10]])); gl.uniform3fv(PS.u.uTint, sp.q.tint || [1, 1, 1]); gl.uniform1f(PS.u.uAlpha, 1);
+      setSpl(sp.k ? S.bloodSpl[sp.k] : null); gl.uniform1f(PS.u.uSil, sp.q.sil || 0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[sp.q.tex].t); gl.uniform1i(PS.u.uTex, 0);
+      gl.bindVertexArray(sprVAO); gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+  }
+  const all = S.parts;
+  if (all.length) {
+    gl.useProgram(PP.p); gl.uniformMatrix4fv(PP.u.uVP, false, VP); gl.uniform3fv(PP.u.uLamp, LAMP);
+    gl.uniform1f(PP.u.uScale, H / Math.tan(S.fovE / 2));
+    gl.bindVertexArray(ptVAO2); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf2);
+    gl.enable(gl.BLEND); gl.depthMask(false);
+    for (const add of [false, true]) {
+      const list = all.filter(q => !!q.add === add); if (!list.length) continue;
+      const d = new Float32Array(list.length * 10);
+      list.forEach((q, i) => { d.set(q.p, i * 10); d[i * 10 + 3] = q.s; d.set(q.c, i * 10 + 4); d[i * 10 + 8] = q.sh || 0; d[i * 10 + 9] = q.rot || 0; });
+      gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.POINTS, 0, list.length);
+    }
+    const fl = all.filter(q => !q.add && !q.stuck && !q.nog && !q.sh);
+    if (fl.length) { gl.bindVertexArray(ptVAO); gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf);
+      const d = new Float32Array(fl.length * 16);
+      fl.forEach((q, i) => { const t = V3.sub(q.p, V3.mul(q.v, 0.035)); d.set(q.p, i * 16); d.set(q.c, i * 16 + 4); d.set(t, i * 16 + 8); d.set([q.c[0] * 0.7, 0, 0, q.c[3] * 0.6], i * 16 + 12); });
+      gl.useProgram(PL.p); gl.uniformMatrix4fv(PL.u.uVP, false, VP); gl.uniform3fv(PL.u.uLamp, LAMP);
+      gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.LINES, 0, fl.length * 2); }
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(PPO.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.uniform1i(PPO.u.uC, 0); gl.uniform1f(PPO.u.uT, S.t); gl.uniform1f(PPO.u.uHurt, S.hurt || 0);
+  gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
+  S.lastVP = VP;
+}
+
+
+
+// ---- HUD: four corner cards (clockwise: me ↙, left ↖, across ↗, right ↘) + name tags under the sprites ----
+(function sqHudCss() {
+  const css = `
+#sqPlates .sqc{position:absolute;display:flex;gap:8px;align-items:center;padding:6px 10px 6px 6px;min-width:150px;max-width:44vw;background:rgba(10,6,6,.8);border:1px solid #4a2a24;font:12px var(--ui);color:#efe6d8;transition:border-color .2s,box-shadow .2s,opacity .3s}
+#sqPlates .sqc .pt{width:40px;height:40px;flex:0 0 40px;overflow:hidden;background:#0c0606;border:1px solid #3a201c;display:flex;justify-content:center}
+#sqPlates .sqc .pt img{height:300%;object-fit:cover;object-position:50% 0}
+#sqPlates .sqc .tx{min-width:0;flex:1}
+#sqPlates .sqc .nm{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sqPlates .sqc .cn{display:block;font-size:10px;color:#a8977f;white-space:nowrap}
+#sqPlates .sqc .pp{display:flex;gap:3px;margin-top:3px}
+#sqPlates .sqc .pp i{width:13px;height:7px;background:#c01e16;box-shadow:0 0 4px rgba(255,40,30,.5)}
+#sqPlates .sqc .pp i.e{background:#2a1512;box-shadow:none}
+#sqPlates .sqc .ic{display:block;font-size:10px;color:#ffcf7a;white-space:nowrap}
+#sqPlates .sqc.turn{border-color:#ff4a3a;box-shadow:0 0 16px rgba(255,60,40,.55)}
+#sqPlates .sqc.out{opacity:.45;filter:grayscale(1)}
+#sqPlates .sqc.r0{left:10px;bottom:calc(10px + env(safe-area-inset-bottom))}
+#sqPlates .sqc.r1{left:10px;top:calc(10px + env(safe-area-inset-top))}
+#sqPlates .sqc.r2{right:10px;top:calc(10px + env(safe-area-inset-top))}
+#sqPlates .sqc.r3{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}
+#sqPlates .sqc.r1,#sqPlates .sqc.r2{top:calc(50px + env(safe-area-inset-top))}
+.sqTag{position:absolute;transform:translate(-50%,0);padding:2px 9px;font:700 12px var(--ui);color:#efe6d8;background:rgba(8,5,5,.82);border:1px solid #5a2a24;white-space:nowrap;pointer-events:none;transition:border-color .15s,background .15s}
+.sqTag.turn{border-color:#ff4a3a;color:#ffd6cf}
+.sqTag.pick{pointer-events:auto;cursor:pointer;border-color:#ff3a2a;background:rgba(120,18,12,.85);animation:sqTagP 1s infinite}
+.sqTag.pick:hover{background:#c01e16}
+@keyframes sqTagP{50%{box-shadow:0 0 14px rgba(255,60,40,.8)}}
+.sqTag.out{display:none}
+#sqTop{top:max(10px,env(safe-area-inset-top))}
+@media (max-width:700px){#sqLog{top:calc(118px + env(safe-area-inset-top)) !important}}
+#sqQuit{top:max(10px,env(safe-area-inset-top));right:auto;left:calc(50% + 120px)}
+.sqSay{position:absolute;transform:translate(-50%,-100%);max-width:220px;padding:6px 10px;background:#f2e8d8;color:#140c0a;font:700 13px var(--ui);border-radius:4px;pointer-events:none;animation:sqSayIn .25s ease-out}
+.sqSay::after{content:"";position:absolute;left:50%;bottom:-7px;border:7px solid transparent;border-top-color:#f2e8d8;border-bottom:0;transform:translateX(-50%)}
+@keyframes sqSayIn{from{opacity:0;transform:translate(-50%,-80%)}}
+.sqEmo{position:absolute;width:84px;height:84px;pointer-events:none;animation:emoIn 2.25s cubic-bezier(.2,1.4,.4,1) forwards;transform-origin:20% 100%}
+.sqEmo img{width:100%;height:100%;display:block;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+.sqEmo.bub{padding:7px;background:#f2e8d8;border-radius:12px;width:78px;height:78px}
+.sqEmo.bub::after{content:"";position:absolute;left:12px;bottom:-9px;border:9px solid transparent;border-top-color:#f2e8d8;border-bottom:0}
+#sqHud.sqpick #sqPlates .sqc{pointer-events:auto}
+#sqHud.dark .sqTag,#sqHud.dark .sqSay,#sqHud.dark .sqEmo.bub,#sqHud.dark #sqLog{visibility:hidden}
+body.sq #emoUi{bottom:calc(78px + env(safe-area-inset-bottom))}
+`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
+function sqScreen(w) { const p = M4.pt(S.lastVP || M4.id(), w); return [(p[0] * 0.5 + 0.5) * innerWidth, (-p[1] * 0.5 + 0.5) * innerHeight, p[2]]; }
+function sqHudBuild() {
+  const box = $('sqPlates'); box.innerHTML = '';
+  for (const p of SQ.P) {
+    const el = document.createElement('div'); el.className = 'sqc r' + sqRel(p.s); el.id = 'sqp' + p.s; box.appendChild(el);
+    if (p.s !== SQ.me) { const t = document.createElement('div'); t.className = 'sqTag'; t.id = 'sqt' + p.s; t.onclick = e => { e.stopPropagation(); sqSeatTap(p.s); }; box.appendChild(t); }
+  }
+  sqHudDraw();
+}
+function sqHudDraw() {
+  if (!SQ.on) return;
+  for (const p of SQ.P) {
+    const el = $('sqp' + p.s); if (!el) continue;
+    const ic = [p.cuffed ? '⛓ 수갑' : '', p.candy ? '🍬 사탕' : '', SQ.turn === p.s && SQ.dmg > 1 ? '🚬 피해 2' : '', p.left ? '탈주' : ''].filter(Boolean).join(' · ');
+    const turn = SQ.turn === p.s && p.alive && !SQ.over;
+    el.className = 'sqc r' + sqRel(p.s) + (turn ? ' turn' : '') + (p.alive ? '' : ' out');
+    el.innerHTML = `<div class="pt"><img src="${IMG[p.c.tex]}" alt=""></div><div class="tx"><span class="nm">${p.human ? nkHtml(p.name, p.ti) : esc(p.name)}</span><span class="cn">${p.c.name}${p.s === SQ.me ? ' · 나' : ''}${p.alive ? '' : ' · 탈락'}</span><span class="pp">${Array.from({ length: 5 }, (_, i) => `<i class="${i < p.hp ? '' : 'e'}"></i>`).join('')}</span>${ic ? `<span class="ic">${ic}</span>` : ''}</div>`;
+    const t = $('sqt' + p.s);
+    if (t) { t.textContent = p.name; t.className = 'sqTag' + (turn ? ' turn' : '') + (p.alive ? '' : ' out') + (SQ.pick && SQ.pick.has(p.s) ? ' pick' : ''); }
+  }
+}
+function sqHudPos() {
+  if (!S.lastVP) return;
+  const dark = +($('black').style.opacity || 0) > 0.3; $('sqHud').classList.toggle('dark', dark);
+  for (const p of SQ.P) {
+    if (p.s === SQ.me) continue;
+    const t = $('sqt' + p.s); if (!t) continue;
+    const sp = p.spr, w = [sp.x * 0.8, TOP + 0.01, sp.z * 0.8], q = sqScreen(w);
+    if (q[2] > 1 || q[2] < -1 || q[0] < -40 || q[0] > innerWidth + 40) { t.style.display = 'none'; continue; }
+    t.style.display = ''; t.style.left = Math.max(50, Math.min(innerWidth - 50, q[0])) + 'px'; t.style.top = Math.max(40, Math.min(innerHeight - 40, q[1])) + 'px';
+  }
+  for (const b of SQ.floats || []) { const q = sqScreen(b.w()); b.el.style.left = (q[0] + (b.dx || 0)) + 'px'; b.el.style.top = (q[1] + (b.dy || 0)) + 'px'; b.el.style.display = q[2] > 1 ? 'none' : ''; }
+}
+function sqFloat(el, w, ms, dx, dy) {
+  const b = { el, w, dx, dy }; (SQ.floats = SQ.floats || []).push(b); $('sqHud').appendChild(el); sqHudPos();
+  setTimeout(() => { el.remove(); SQ.floats = SQ.floats.filter(x => x !== b); }, ms);
+}
+function sqSay(s, text, ms = 1900) {
+  return;   // speech bubbles turned off
+  if (s === SQ.me || !SQ.P[s].alive || !text) return;
+  for (const b of (SQ.floats || []).filter(b => b.say === s)) { b.el.remove(); }
+  SQ.floats = (SQ.floats || []).filter(b => b.say !== s);
+  const el = document.createElement('div'); el.className = 'sqSay'; el.textContent = text;
+  const b = { el, w: () => { const h = headW(s); return [h[0], h[1] + 0.3, h[2]]; }, say: s }; (SQ.floats = SQ.floats || []).push(b); $('sqHud').appendChild(el); sqHudPos();
+  setTimeout(() => { el.remove(); SQ.floats = SQ.floats.filter(x => x !== b); }, ms / window.LBR.SPD);
+}
+function sqTop(t) { $('sqTop').innerHTML = t; $('sqTop').hidden = !t; }
+function sqLog(t, cls = '', ms = 3200) {
+  const box = $('sqLog'), p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls; box.appendChild(p);
+  while (box.children.length > 3) box.firstElementChild.remove();
+  setTimeout(() => { p.style.opacity = 0; setTimeout(() => p.remove(), 700); }, ms);
+}
+let sqClockT = null;
+function sqClock(p, on) {
+  clearInterval(sqClockT);
+  if (!on) { sqTop(SQ.over ? '게임 종료' : ''); return; }
+  const t0 = Date.now(), who = p.s === SQ.me ? '나의 차례' : `${esc(p.name)}의 차례`;
+  const draw = () => { const left = SQ_TURN_S - Math.floor((Date.now() - t0) / 1000); sqTop(`${who}${p.human ? `<em>${Math.max(0, left)}초</em>` : ''}`); if (left <= 0 && p.s === SQ.me && SQ.ui && !SQ.ui.done) sqAutoAct(true); };
+  draw(); sqClockT = setInterval(draw, 500);
+}
+// ---- emotes in squad (sent through the presence node so no new database rules are needed) ----
+function sqEmoShow(s, id) {
+  const d = emoOf(id); if (!d || !SQ.on) return;
+  for (const b of (SQ.floats || []).filter(b => b.emo === s)) b.el.remove();
+  SQ.floats = (SQ.floats || []).filter(b => b.emo !== s);
+  const el = document.createElement('div'); el.innerHTML = `<img src="${d.img}" alt="">`; SFX.emo && SFX.emo(s !== SQ.me);
+  if (s === SQ.me) { el.className = 'sqEmo'; const c = $('sqp' + s).getBoundingClientRect(); el.style.left = (c.right + 10) + 'px'; el.style.top = (c.top - 40) + 'px'; $('sqHud').appendChild(el); setTimeout(() => el.remove(), 2300); return; }
+  el.className = 'sqEmo bub';
+  const b = { el, w: () => headW(s), dx: 34, dy: -96, emo: s }; (SQ.floats = SQ.floats || []).push(b); $('sqHud').appendChild(el); sqHudPos();
+  setTimeout(() => { el.remove(); SQ.floats = SQ.floats.filter(x => x !== b); }, 2300);
+}
+function sqEmoSend(id) { if (!SQ.on || !SQ.P[SQ.me].human) return; sqEmoShow(SQ.me, id); SQ.emoN = (SQ.emoN || 0) + 1; SqDB.set('sqp/' + SQ.code + '/e' + SQ.me, { id, n: SQ.emoN }); }
+
+// ---- cameras ----
+const sqTall = () => innerWidth < innerHeight;
+function camOverview() { const e = EYE(); return sqTall() ? { pos: [0, 1.95, e[2] + 0.55], ta: [0, 1.0, -0.4], fov: 50, hf: 64 } : { pos: [0, 2.05, e[2] + 0.75], ta: [0, 0.98, -0.3], fov: 50, hf: 84 }; }
+function camMine() { return sqTall() ? { pos: [0, 2.15, SEAT_R + 0.55], ta: [0, TOP - 0.05, 0.12], fov: 56, hf: 60 } : { pos: [0, 1.88, SEAT_R + 0.32], ta: [0, TOP, 0.16], fov: 56, hf: 74 }; }
+function camLook(s) { const h = headW(s); return { pos: EYE(), ta: [h[0], h[1] - 0.08, h[2]], fov: 48, hf: 0 }; }
+function camPair(a, b) { const h = V3.lerp(headW(a), headW(b), 0.5); return { pos: EYE(), ta: [h[0], h[1] - 0.12, h[2]], fov: 58, hf: sqTall() ? 88 : 96 }; }
+function camTop() { return { pos: [0, 2.35, 1.25], ta: [0, TOP, -0.05], fov: 50, hf: 70 }; }
+function camUse() { return { pos: [0, 1.44, SEAT_R + 0.1], ta: [0, 1.12, -0.4], fov: 58, hf: 0 }; }
+function camGun(fov = 42) { const p = portWorld(); return { pos: V3.add(p, [0.06, 0.34, 0.3]), ta: p, fov, hf: 0 }; }
+function sqCam(c, snap) { S.camGoal = { pos: c.pos.slice(), ta: c.ta.slice(), fov: c.fov, hf: c.hf || 0 }; if (snap) S.cam = { pos: c.pos.slice(), ta: c.ta.slice(), fov: c.fov, hf: c.hf || 0 }; }
+function sqWatch(s) { sqCam(s === SQ.me ? camMine() : camLook(s)); }
+
+// ---- boot ----
+async function sqBoot(code, room) {
+  const seats = room.seats || {}, me = SQ_KEYS.findIndex(k => seats[k] && seats[k].id === LB_ID);
+  if (me < 0) return;
+  if (Lobby.on) { Lobby.st = 'sqgame'; Lobby.write(); }
+  await shellTransition(() => sqStart(code, room, me));
+}
+function sqStart(code, room, me) {
+  meshRoomSq = meshRoomSq || buildRoomSq(); meshSlotsSq = meshSlotsSq || buildSlotsSq();
+  const seats = room.seats || {};
+  TR = SQ_TR; S.scene = 'squad'; S.opp = null; S.multi = null; S.spec = false; S.over = false; S.cardLock = false;
+  RNG = mulberry32(room.seed);
+  SQ.t0 = Date.now(); SQ.trace = []; SQ.floats = []; SQ.log = [];
+  Object.assign(SQ, { on: true, over: false, code, me, sup: room.sup ?? 2, turn: -1, round: 0, shells: [], idx: 0, dmg: 1, know: [{}, {}, {}, {}], pubLive: 0, pubN: 0, outOrder: [], gunBy: -1, q: [[], [], [], []], w: [[], [], [], []], ui: null, dropSent: {}, pres: {}, emoSeen: {}, pick: null, worn: {} });
+  SQ.P = SQ_KEYS.map((k, i) => {
+    const e = seats[k], ck = SQ_CH[i], c = CH[ck];
+    return { s: i, k: ck, c, human: !!e, id: e ? e.id : null, name: e ? String(e.n).slice(0, 10) : `${c.name} (AI)`, ti: e && titleOf(e.ti) ? e.ti : 'rookie', sk: e ? cleanLoadout(e.sk) : {}, hp: 5, alive: true, left: false, cuffed: false, immune: false, candy: 0, kills: 0, aiUsed: {},
+      spr: { tex: c.tex, x: 0, y: 0, z: 0, h: c.h || SPR_H, tilt: 0, roll: 0, sy: 1, jit: 0, vis: i !== me, tint: [1, 1, 1], ry: 0, bob: 0, faceP: null } };
+  });
+  for (const p of SQ.P) { const b = seatBase(p.s); p.spr.x = b[0]; p.spr.z = b[2]; p.spr.ry = sprYawTo(p.spr, EYE()); }
+  S.items = []; S.boxes = []; S.shellsShown = []; S.spent = []; S.parts = []; S.decals = []; lensClear(); clearSplat(0);
+  S.splats = []; bloodDirty = true; S.gunBlood = 0; S.blood = {}; S.bloodSpl = { heath: [], ish: [], greg: [], lei: [] }; S.timeScale = 1; S.hurt = 0; S.roll = 0; S.camLock = false; S.heat = 0; S.heatPulse = 0; S.dmg = 1; S.glowOn = false;
+  Object.assign(S.dq, { vis: false, tex: 'dq', h: 1.75, sil: 0, flip: 1, roll: 0, y: 0, tilt: 0, ry: 0 });
+  const tp = poseTable(); S.gun = { space: 'world', pos: tp.pos, q: tp.q, kick: 0 };
+  sqCam(camOverview(), true);
+  $('start').hidden = true; $('end').hidden = true; $('who').hidden = true; $('bar').style.visibility = 'hidden'; $('black').style.opacity = 0; $('sqHud').hidden = false; $('sqOut').hidden = true;
+  setBT(null); bgm(Math.random() < 0.5 ? 'battle1' : 'battle2'); S.lampMul = 1.45; S.spotMul = 1.5;
+  sqHudBuild(); document.body.classList.add('sq'); document.body.appendChild($('emoUi'));   // the duel HUD bar is hidden here, so lift the emote button out of it
+  SQ.unsubs = [];
+  SQ.unsubs.push(SqDB.onAdd('sqm/' + code, (k, m) => { SQ.log.push(m); if (!m || m.s === SQ.me || m.s < 0 || m.s > 3) return; const w = SQ.w[m.s]; if (w.length) w.shift()(m); else SQ.q[m.s].push(m); }));
+  if (SQ.P[me].human) { SqDB.set('sqp/' + code + '/' + SQ_KEYS[me], true); SqDB.onDis('sqp/' + code + '/' + SQ_KEYS[me], null); }
+  SQ.unsubs.push(SqDB.on('sqp/' + code, v => {
+    SQ.pres = v || {};
+    for (let s = 0; s < 4; s++) { const e = SQ.pres['e' + s]; if (!e || s === SQ.me) continue; if (SQ.emoSeen[s] == null) { SQ.emoSeen[s] = e.n || 0; if (Date.now() - SQ.t0 > 3000) sqEmoShow(s, e.id); continue; } if ((e.n || 0) > SQ.emoSeen[s]) { SQ.emoSeen[s] = e.n; sqEmoShow(s, e.id); } }
+  }));
+  clearInterval(SQ.authT); SQ.authT = setInterval(sqAuthority, 1500);
+  if (SQ.P[me].human && room.h === LB_ID) { SqDB.offDis('sq/' + code); SqDB.onDis('sq/' + code, null); }
+  SQR.code = null; SQR.unsub && SQR.unsub(); SQR.unsub = null;
+  sqLoop().catch(e => { console.error(e); sqTop('오류: ' + esc(e.message)); });
+}
+window.LBR.sqStart = sqStart; window.LBR.SQ = SQ; window.LBR._items = ITEMS; window.LBR.sqDbg = () => ({ sqFace, sqSetTex, snapGun, sqAimAtPose, sqSelfPose, sqAimMePose, sqCam, camPair, camLook, sqHoldPose, camOverview, sqScreen, sqItemsOf, headW, sqUse, sqPlaceItem, sqHitFx });
+function sqAuthority() {
+  if (!SQ.on || SQ.over) return;
+  const present = s => !!SQ.pres[SQ_KEYS[s]];
+  const humans = SQ.P.filter(p => p.human && !p.left);
+  const auth = humans.filter(p => present(p.s) || p.s === SQ.me).map(p => p.s).sort()[0];
+  if (auth !== SQ.me) return;
+  for (const p of humans) {
+    if (p.s === SQ.me || present(p.s)) { p.goneT = 0; p.seen = true; continue; }
+    p.goneT = p.goneT || Date.now();
+    const gone = p.seen ? Date.now() - p.goneT > 6000 : Date.now() - SQ.t0 > 30000;
+    if (gone && !SQ.dropSent[p.s]) { SQ.dropSent[p.s] = true; SqDB.push('sqm/' + SQ.code, { s: p.s, t: 'leave' }); }
+  }
+}
+function sqSend(a) { if (!SQ.P[SQ.me].human) return; SqDB.push('sqm/' + SQ.code, Object.assign({ s: SQ.me }, a)); }
+function sqNextMove(s) { if (SQ.q[s].length) return Promise.resolve(SQ.q[s].shift()); return new Promise(r => SQ.w[s].push(r)); }
+function sqNext(s) { for (let i = 1; i <= 4; i++) { const n = (s + i) % 4; if (SQ.P[n].alive) return n; } return s; }
+function sqAlive() { return SQ.P.filter(p => p.alive); }
+function sqOver() { return sqAlive().length <= 1; }
+
+// ---- main loop ----
+async function sqLoop() {
+  await wait(600);
+  await sqRound();
+  SQ.turn = 0; if (!SQ.P[0].alive) SQ.turn = sqNext(0);
+  while (!sqOver()) {
+    const p = SQ.P[SQ.turn];
+    if (!p.alive) { SQ.turn = sqNext(SQ.turn); continue; }
+    const nxt = await sqTurn(p);
+    SQ.trace.push([SQ.turn, nxt, SQ.round, SQ.idx, SQ.P.map(x => x.hp).join(''), S.items.filter(i => i.slot >= 0).map(i => i.owner + ':' + i.slot + i.d.id).sort().join(',')].join('|'));
+    if (sqOver()) break;
+    SQ.turn = nxt;
+    if (SQ.idx >= SQ.shells.length) await sqRound();
+  }
+  await sqEnd();
+}
+async function sqRound() {
+  SQ.round++;
+  const n = 2 + Math.floor(RNG() * 7), live = Math.max(1, Math.min(n - 1, Math.round(n * (0.35 + RNG() * 0.3))));
+  const sh = Array.from({ length: n }, (_, i) => i < live);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(RNG() * (i + 1)); [sh[i], sh[j]] = [sh[j], sh[i]]; }
+  SQ.shells = sh; SQ.idx = 0; SQ.know = [{}, {}, {}, {}]; SQ.pubLive = live; SQ.pubN = n;
+  // item lists are rolled up front, in seat order, so every client agrees
+  const lists = SQ.P.map(p => p.alive ? Array.from({ length: SQ.sup }, () => rollItem()) : []);
+  // reveal the shells on the table
+  SQ.gunBy = -1; await moveGun(poseTable(), 300); sqCam(camTop()); sqTop(`라운드 ${SQ.round}`);
+  S.shellsShown = []; const gap = 0.075, order = Array.from({ length: n }, (_, i) => i < live);
+  for (let i = 0; i < n; i++) { S.shellsShown.push({ live: order[i], p: [(i - (n - 1) / 2) * gap, TOP + 0.25, 0.12], ry: Math.PI / 2 + rnd(-0.08, 0.08), vis: true }); }
+  for (const [i, q] of S.shellsShown.entries()) { const y0 = q.p[1]; tw(380, e => { q.p[1] = y0 + (TOP + 0.013 - y0) * E.out(e); }).then(() => SFX.tink && SFX.tink()); await wait(70); }
+  await wait(400); bannerShow(`실탄 ${live} · 공탄 ${n - live}`, 1900);
+  await wait(1900);
+  sqCam(camGun(50)); await wait(350);
+  const port = portWorld();
+  for (const q of S.shellsShown) { const p0 = q.p.slice(); await tw(140, e => { q.p = V3.lerp(p0, port, e); }, E.in); q.vis = false; SFX.load && SFX.load(); S.gun.kick = 0.25; }
+  S.shellsShown = []; SFX.rack && SFX.rack(); S.gun.kick = 0.6; await wait(300);
+  if (SQ.sup > 0 && lists.some(l => l.length)) await sqSupply(lists);
+  sqCam(camOverview()); sqHudDraw(); await wait(400);
+}
+
+// ---- Don Quixote brings the supply boxes ----
+async function sqDqHop(to, ms) { await dqHop(to, ms); }
+async function sqSupply(lists) {
+  const bn = $('banner'); bn.textContent = '돈키호테의 보급 타임!'; bn.classList.add('on');
+  const seats = SQ.P.filter(p => p.alive && lists[p.s].length);
+  // walk around the table clockwise starting from my left
+  const ang = s => Math.atan2(seatBase(s)[0], seatBase(s)[2]);
+  const order = seats.slice().sort((a, b) => ((sqRel(a.s) + 2) % 4) - ((sqRel(b.s) + 2) % 4));
+  const start = rotY(seatTh(order[0].s) - 0.9, [0, 0, 3.4]);
+  Object.assign(S.dq, { vis: true, x: start[0], z: start[2], y: 0, sil: 0, flip: 1, tint: [2.1, 1.95, 1.8] });
+  sqCam({ pos: [0, 3.1, SEAT_R + 1.25], ta: [0, 0.7, -0.2], fov: 58, hf: sqTall() ? 72 : 90 });
+  await wait(400); bn.classList.remove('on');
+  const boxes = {};
+  for (const p of order) {
+    const th = seatTh(p.s), at = rotY(th - 0.42, [0, 0, 2.05]);
+    await sqDqHop([at[0], at[2]], 700);
+    const bp = rotY(th, [0, 0, 0.6]); boxes[p.s] = await giveBox([bp[0], TOP, bp[2]], th);
+    await wait(120);
+  }
+  const out = rotY(seatTh(order[order.length - 1].s) + 0.9, [0, 0, 3.8]);
+  sqDqHop([out[0], out[2]], 900).then(() => { S.dq.vis = false; });
+  await wait(300);
+  const jobs = [];
+  for (const p of order) jobs.push(p.s === SQ.me ? sqFarm(p.s, boxes[p.s], lists[p.s]) : sqFarmQuiet(p.s, boxes[p.s], lists[p.s]));
+  await Promise.all(jobs);
+  await tw(320, e => { for (const b of S.boxes) b.sc = 1 - E.in(e); });
+  S.boxes = []; S.dq.vis = false;
+}
+async function sqFarm(s, box, list) {
+  sqCam(sqTall() ? { pos: [0, 2.0, SEAT_R + 0.35], ta: [0, TOP, 0.45], fov: 56, hf: 56 } : { pos: [0, 1.7, SEAT_R + 0.05], ta: [0, TOP + 0.05, 0.45], fov: 56, hf: 0 });
+  await wait(450);
+  SFX.creak && SFX.creak(); await tw(450, e => { box.open = 1.95 * e; }, E.out);
+  for (let k = 0; k < list.length; k++) {
+    hint(`상자를 눌러 아이템 꺼내기 (${k + 1}/${list.length})`);
+    await new Promise(r => { itemRes = r; const auto = window.LBR.sqAuto ? 250 : 15000; setTimeout(() => { if (itemRes === r) { itemRes = null; r(); } }, auto / (window.LBR.sqAuto ? window.LBR.SPD : 1)); });
+    hint('');
+    const d = list[k], it = { d, owner: s, slot: -1, p: [box.p[0], TOP + 0.05, box.p[2]], ry: seatTh(s), rx: 0, sc: 0.3, vis: true, hover: true };
+    S.items.push(it); SFX.pop && SFX.pop(d.r);
+    const dir = rotY(seatTh(s), [0, 0, 1]), up = [box.p[0] + dir[0] * 0.04, TOP + 0.26, box.p[2] + dir[2] * 0.04];
+    sparkle(up, d.r, d.r === 'E' ? 26 : d.r === 'R' ? 18 : 10);
+    showCard(d, 'p');
+    await tw(480, e => { it.p = V3.lerp([box.p[0], TOP + 0.05, box.p[2]], up, e); it.sc = 0.3 + 1.3 * e; it.rx = 0.32 * e; }, E.out);
+    await wait(900); hideCard();
+    await sqPlaceItem(it, s);
+  }
+  await wait(200); SFX.creak && SFX.creak(); await tw(300, e => { box.open = 1.95 * (1 - e); }, E.inout);
+}
+async function sqFarmQuiet(s, box, list) {
+  await wait(600); await tw(450, e => { box.open = 1.95 * e; }, E.out);
+  for (const d of list) {
+    await wait(rnd(700, 1200));
+    const it = { d, owner: s, slot: -1, p: [box.p[0], TOP + 0.05, box.p[2]], ry: seatTh(s), rx: 0, sc: 0.3, vis: true, hover: true };
+    S.items.push(it);
+    await tw(400, e => { it.p = [box.p[0], TOP + 0.05 + 0.18 * e, box.p[2]]; it.sc = 0.3 + 0.9 * e; }, E.out);
+    await wait(350); await sqPlaceItem(it, s);
+  }
+  await wait(200); await tw(300, e => { box.open = 1.95 * (1 - e); }, E.inout);
+}
+async function sqPlaceItem(it, s) {
+  const slot = sqFreeSlot(s);
+  if (slot < 0) { if (s === SQ.me) hint('인벤토리가 가득 찼어요'); await tw(300, e => { it.sc = it.sc * (1 - e); }); removeItem(it); await wait(200); if (s === SQ.me) hint(''); return; }
+  it.hover = false; it.slot = slot; it.owner = s;
+  const sp = sqSlotPos(s, slot), p0 = it.p.slice(), rx0 = it.rx, sc0 = it.sc, ry0 = it.ry, ryT = seatTh(s) + rnd(-0.35, 0.35);
+  let d = ryT - ry0; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+  await tw(440, e => { it.p = [p0[0] + (sp[0] - p0[0]) * e, p0[1] + (TOP - p0[1]) * e + 0.12 * Math.sin(e * Math.PI), p0[2] + (sp[2] - p0[2]) * e]; it.rx = rx0 * (1 - e); it.sc = sc0 + (1 - sc0) * e; it.ry = ry0 + d * e; }, E.inout);
+  it.p = sp; SFX.thunk && SFX.thunk();
+}
+
+// ---- turns ----
+async function sqTurn(p) {
+  if (p.candy) { p.candy = 0; sqUnwear(p.s, 'candy'); }
+  p.aiUsed = {}; SQ.dmg = 1; SQ.turn = p.s; sqHudDraw();
+  if (p.cuffed) {
+    p.cuffed = false; p.immune = true; sqHudDraw();
+    sqWatch(p.s); sqLog(`${p.s === SQ.me ? '나' : p.name} · 수갑에 묶여 이번 턴을 넘깁니다`, '', 2200); SFX.clank && SFX.clank();
+    if (p.s !== SQ.me) { p.spr.jit = 0.8; sqSay(p.s, '…큭.', 1400); }
+    await wait(1600); sqUnwear(p.s, 'cuffs'); return sqNext(p.s);
+  }
+  p.immune = false;
+  sqWatch(p.s);
+  sqClock(p, true);
+  try {
+    for (let guard = 0; guard < 40; guard++) {
+      const a = await sqGetAction(p);
+      if (!a || a.t === 'leave') { await sqDrop(p); return sqNext(p.s); }
+      if (a.t === 'use') {
+        const it = S.items.find(i => i.owner === p.s && i.slot === a.slot); if (!it) continue;
+        await sqUse(p, it, a);
+        if (sqOver()) return p.s;
+        if (!p.alive) return sqNext(p.s);
+        if (SQ.idx >= SQ.shells.length) { await sqRound(); }
+        sqWatch(p.s);
+        continue;
+      }
+      if (a.t === 'shoot') {
+        const tg = SQ.P[a.tg] && SQ.P[a.tg].alive ? a.tg : p.s;
+        const again = await sqShoot(p, tg);
+        return again && p.alive ? p.s : sqNext(p.s);
+      }
+    }
+    return sqNext(p.s);
+  } finally { sqClock(p, false); S.glowOn = false; }
+}
+async function sqGetAction(p) {
+  if (!p.human || p.left) { await wait(700 + Math.random() * 500); return sqAI(p); }
+  if (p.s === SQ.me) { const a = await sqHumanAct(p); sqSend(a); return a; }
+  sqLog(`${p.name}이(가) 고민 중…`, '', 1600);
+  return sqNextMove(p.s);
+}
+async function sqDrop(p) {
+  p.left = true; await sqEliminate(p, null, true);
+  sqLog(`${p.name}님이 나갔습니다`, 'k', 2600); await wait(900);
+}
+async function sqEliminate(p, killer, quiet) {
+  if (!p.alive) return;
+  p.alive = false; p.hp = 0; SQ.outOrder.push(p.s); p.cuffed = false; p.candy = 0;
+  if (killer && killer !== p) killer.kills++;
+  for (const it of S.items.filter(i => i.owner === p.s || i.wornS === p.s)) { const p0 = it.p.slice(); tw(500, e => { it.p = [p0[0], p0[1] - 0.05 * e, p0[2]]; it.sc = (it.sc || 1) * (1 - e); }).then(() => removeItem(it)); }
+  if (p.s !== SQ.me) p.spr.vis = false;
+  if (p.s === SQ.me) { $('sqOut').innerHTML = `탈락<small>${p.left ? '' : '남은 판은 관전할 수 있습니다 · 언제든 나가기 가능'}</small>`; $('sqOut').hidden = false; }
+  sqHudDraw();
+  if (!quiet) { bannerShow(`${p.s === SQ.me ? '나' : p.name} 탈락`, 1500); sqLog(`${p.s === SQ.me ? '나' : p.name} 탈락${killer && killer !== p ? ` · ${killer.s === SQ.me ? '나' : killer.name}의 처치` : ''}`, 'k', 3200); }
+}
+
+// ---- items (logic is deterministic; visuals per item) ----
+function sqValid(p, it, a) {
+  const id = it.d.id;
+  if (id === 'jelly' && p.hp >= 5) return '체력이 이미 가득 찼습니다.';
+  if (id === 'cig' && SQ.dmg > 1) return '샷건이 이미 달아올라 있습니다.';
+  if (id === 'candy' && p.candy) return '이미 사탕을 물고 있습니다.';
+  if ((id === 'mag' || id === 'canteen' || id === 'mirror' || id === 'lighter' || id === 'radio') && SQ.idx >= SQ.shells.length) return '장전된 탄이 없습니다.';
+  if (id === 'cuffs') { const t = SQ.P[a ? a.tg : -1]; if (a && (!t || !t.alive || t.s === p.s || t.cuffed || t.immune)) return '수갑을 채울 수 없는 상대입니다.'; if (!SQ.P.some(t => t.alive && t.s !== p.s && !t.cuffed && !t.immune)) return '수갑을 채울 상대가 없습니다.'; }
+  if (id === 'jade') { if (sqFreeSlot(p.s) < 0) return '빈 칸이 없습니다.'; if (!SQ.P.some(t => t.alive && t.s !== p.s && sqItemsOf(t.s).length)) return '빼앗을 아이템이 없습니다.'; }
+  return null;
+}
+function sqUnwear(s, id) { for (const it of S.items.slice()) if (it.wornS === s && it.d.id === id || (s === SQ.me && it.camAttach && it.wornMe === id)) { const s0 = it.sc; tw(250, e => { it.sc = s0 * (1 - e); }).then(() => removeItem(it)); } }
+async function sqLift(it, s) {
+  it.slot = -1; it.hover = false;
+  const s0 = it.sc; await tw(110, e => { it.sc = s0 * (1 - 0.18 * e); }, E.out);
+  SFX.whoosh && SFX.whoosh();
+  const p0 = it.p.slice(), to = presentW(s), big = s === SQ.me ? 1.05 : 1.45, ry0 = it.ry, rx0 = it.rx, ryT = (s === SQ.me ? 0 : sprYawTo({ x: to[0], z: to[2] }, EYE())) + Math.PI * 2;
+  await tw(560, e => { const b = E.back(e); it.p = [p0[0] + (to[0] - p0[0]) * e, p0[1] + (to[1] - p0[1]) * b + 0.12 * Math.sin(e * Math.PI), p0[2] + (to[2] - p0[2]) * e]; it.sc = s0 * 0.82 + (big - s0 * 0.82) * b; it.ry = ry0 + (ryT - ry0) * E.out(e); it.rx = rx0 + (0.55 - rx0) * e; }, E.lin);
+  sparks(it.p, 8, RAR[it.d.r].spark.map(v => v * 1.6), 0.35);
+  await wait(160);
+}
+function sqShellName(v) { return v ? '실탄' : '공탄'; }
+async function sqUse(p, it, a) {
+  const id = it.d.id, s = p.s, mine = s === SQ.me, who = mine ? '나' : p.name, tgt = a && a.tg != null ? SQ.P[a.tg] : null;
+  SQ.gunBy = -1; S.cardLock = true; hideCard();
+  sqLog(`${who} · ${it.d.name}`, it.d.r === 'E' ? 'e' : it.d.r === 'R' ? 'r' : '', 2600);
+  if (!mine) showCard(it.d, p.s);
+  sqCam(mine ? camUse() : camLook(s));
+  await sqLift(it, s);
+  if (!mine) setTimeout(hideCard, 1200);
+  try { await (SQFX[id] || (async () => { await consume(it); }))(p, it, tgt, a); }
+  finally { S.cardLock = false; }
+  sqHudDraw(); await wait(300);
+}
+const SQFX = {
+  async mag(p, it) {
+    const mine = p.s === SQ.me, port = portWorld();
+    sqCam(camGun(42)); await wait(350);
+    SFX.click(); S.gun.kick = 0.45; SFX.load && SFX.load();
+    await moveItem(it, V3.add(port, [0, 0.11, -0.03]), 520, (e, sc0, rx0, ry0) => { it.rx = rx0 + (1.15 - rx0) * e; it.ry = ry0 + (-0.25 - ry0) * e; it.sc = sc0 + (0.9 - sc0) * e; });
+    const nx = SQ.shells[SQ.idx], sh = { live: nx, p: V3.add(port, [0, 0.004, 0]), ry: Math.PI / 2 + 0.08, vis: mine };
+    S.shellsShown.push(sh);
+    const c0 = it.p.slice(); await tw(600, e => { it.p = V3.add(c0, [Math.sin(e * Math.PI * 2) * 0.03, 0.006 * Math.sin(e * Math.PI * 4), 0]); }, E.inout);
+    if (mine) {
+      SFX.rack && SFX.rack(); S.gun.kick = 0.7;
+      const shUp = V3.add(port, [0, 0.055, 0.07]);
+      await tw(380, e => { sh.p = V3.lerp(V3.add(port, [0, 0.004, 0]), shUp, E.back(e)); sh.ry = Math.PI / 2 + e * Math.PI * 2; });
+      SFX.glass && SFX.glass(); sqCam({ pos: V3.add(shUp, [0.04, 0.13, 0.16]), ta: shUp, fov: 30 });
+      sparks(shUp, 16, nx ? [2.2, 0.4, 0.3] : [0.4, 0.8, 2.2], 0.25);
+      bannerShow(`다음 탄… ${sqShellName(nx)}`, 1500);
+      await tw(1500, e => { sh.ry = Math.PI / 2 + e * Math.PI * 1.2; sh.p = V3.add(shUp, [0, 0.004 * Math.sin(e * 12), 0]); }, E.lin);
+      sqCam(camGun(42));
+      const sp0 = sh.p.slice(); await tw(300, e => { sh.p = V3.lerp(sp0, V3.add(port, [0, 0.004, 0]), E.inout(e)); });
+    } else { SFX.glass && SFX.glass(); await wait(700); sqLog(`${p.name}이(가) 다음 탄을 확인했다`, '', 2200); }
+    SQ.know[p.s][SQ.idx] = nx;
+    S.shellsShown.splice(S.shellsShown.indexOf(sh), 1);
+    SFX.rack && SFX.rack(); S.gun.kick = 0.4;
+    await consume(it); await wait(250);
+  },
+  async jelly(p, it) {
+    const s0 = it.sc; await tw(420, e => { it.sc = s0 * (1 + 0.12 * Math.sin(e * Math.PI * 3)); }, E.lin);
+    const m = mouthW(p.s);
+    for (let b = 0; b < 3; b++) {
+      const p0 = it.p.slice(), sc0 = it.sc;
+      await tw(170, e => { it.p = V3.lerp(p0, m, e * 0.6); }, E.in);
+      SFX.gulp && SFX.gulp(); sparks(it.p, 6, [0.3, 1.6, 1.4], 0.3);
+      await tw(170, e => { it.p = V3.lerp(V3.lerp(p0, m, 0.6), p0, e); it.sc = sc0 * (1 - 0.28 * e); }, E.out);
+    }
+    removeItem(it);
+    p.hp = Math.min(5, p.hp + 1); sqHudDraw();
+    sparkle(p.s === SQ.me ? M4.pt(curCamWorld, [0, -0.1, -0.45]) : headW(p.s), 'R', 20); SFX.pop && SFX.pop('R');
+    sqLog(`${p.s === SQ.me ? '나' : p.name} · 체력 +1`, '', 2000);
+    if (p.s !== SQ.me && Math.random() < 0.5) sqSay(p.s, '…좀 낫군.');
+    await wait(700);
+  },
+  async canteen(p, it) {
+    SFX.creak && SFX.creak(); const ry0 = it.ry; await tw(300, e => { it.ry = ry0 + e * Math.PI * 3; }, E.out);
+    const m = mouthW(p.s);
+    if (p.s === SQ.me) sqCam({ ...camUse(), ta: [0, 2.0, 0] });
+    await moveItem(it, V3.lerp(it.p, m, 0.6), 380, (e, sc0, rx0) => { it.rx = rx0 + (-1.35 - rx0) * e; });
+    for (let i = 0; i < 4; i++) { SFX.gulp && SFX.gulp(); drops(V3.add(it.p, [0, 0.04, 0]), 4, [0.25, 0.32, 0.38], 0.5); await wait(240); }
+    SFX.breath && SFX.breath(); puff(m, 5, [0.35, 0.35, 0.37, 0.15], 0.15);
+    await consume(it);
+    sqCam(camGun(46)); await wait(350);
+    SFX.rack && SFX.rack(); S.gun.kick = 0.9; S.shake = 0.15;
+    const ej = SQ.shells[SQ.idx]; SQ.idx++; if (ej) SQ.pubLive--; SQ.pubN--;
+    S.timeScale = 0.3; eject(ej); setTimeout(() => { S.timeScale = 1; }, 450 / window.LBR.SPD);
+    sparks(portWorld(), 10, [1.6, 1.2, 0.6], 0.5);
+    await wait(650); bannerShow(`빠진 탄: ${sqShellName(ej)}`, 1400); await wait(900);
+  },
+  async cuffs(p, it, t) {
+    SFX.clank && SFX.clank(); const ry0 = it.ry; await tw(420, e => { it.ry = ry0 + e * Math.PI * 4; }, E.inout);
+    if (!t) { await consume(it); return; }
+    if (t.s === SQ.me) {
+      sqCam(camLook(p.s)); SFX.whoosh && SFX.whoosh(); const p0 = it.p.slice(), tg = [0.0, -0.12, -0.36];
+      await tw(420, e => { it.p = V3.lerp(p0, M4.pt(curCamWorld, tg), e); it.ry += 0.3; }, E.in);
+      it.camAttach = tg; it.rx = 0.9; it.ry = 0; it.sc = 1.2; it.wornMe = 'cuffs';
+      SFX.clank && SFX.clank(); setTimeout(() => SFX.clank && SFX.clank(), 120); S.shake = 0.6; flashCol('#ffffff', 0.25, 250);
+    } else {
+      sqCam(camPair(p.s, t.s)); await wait(200);
+      const to = handsW(t.s), p0 = it.p.slice(), sc0 = it.sc, ry1 = it.ry; SFX.whoosh && SFX.whoosh();
+      await tw(480, e => { it.p = [p0[0] + (to[0] - p0[0]) * e, p0[1] + (to[1] - p0[1]) * e + 0.28 * Math.sin(e * Math.PI), p0[2] + (to[2] - p0[2]) * e]; it.ry = ry1 + e * Math.PI * 3; it.sc = sc0 + (1.3 - sc0) * e; }, E.lin);
+      SFX.clank && SFX.clank(); setTimeout(() => SFX.clank && SFX.clank(), 120); t.spr.jit = 1.1; sparks(to, 14, [1.8, 1.6, 1.3], 0.5);
+      it.wornS = t.s; it.wornAt = toDuel(t.s, to); it.ry = sprYawTo({ x: to[0], z: to[2] }, EYE());
+      sqSay(t.s, ['…이봐.', '쳇.', '농담이지?'][Math.floor(Math.random() * 3)], 1400);
+    }
+    t.cuffed = true; sqHudDraw();
+    sqLog(`철컥! ${p.s === SQ.me ? '나' : p.name} → ${t.s === SQ.me ? '나' : t.name} · 수갑 (다음 턴 건너뜀)`, '', 2600);
+    await wait(900);
+  },
+  async cig(p, it) {
+    SFX.flick && SFX.flick(); sparks(V3.add(it.p, [0.05, 0.01, 0]), 12, [2, 1, 0.3], 0.3); await wait(260);
+    const m = mouthW(p.s);
+    await moveItem(it, V3.lerp(it.p, m, 0.5), 320);
+    SFX.breath && SFX.breath(); await wait(500); puff(V3.add(m, [0, 0, -0.05]), 14, [0.32, 0.3, 0.28, 0.3], 0.25); await wait(350);
+    sqCam(camGun(44));
+    const mz = muzzleWorld();
+    await moveItem(it, [mz[0] - 0.04, mz[1] + 0.02, mz[2]], 480, (e, sc0, rx0) => { it.sc = sc0 + (1 - sc0) * e; it.rx = rx0 * (1 - e); });
+    SFX.sizzle && SFX.sizzle(); SQ.dmg = 2; S.heatPulse = 0.8;
+    puff(mz, 18, [0.4, 0.38, 0.36, 0.3], 0.35); sparks(mz, 18, [2.2, 0.8, 0.2], 0.4);
+    await shake(it, 600, 0.06); await consume(it);
+    sqLog('치이익… 샷건이 달아올랐다 · 이번 발사 피해 2', 'k', 2400); await wait(700);
+  },
+  async radio(p, it) {
+    const mine = p.s === SQ.me;
+    SFX.click(); await moveItem(it, earW(p.s), 420, (e, sc0, rx0) => { it.rx = rx0 + (1.4 - rx0) * e; });
+    if (mine) sqCam({ ...camUse(), ta: [0.55, 1.15, 0] });
+    SFX.radio && SFX.radio(); glitch(2);
+    const rest = SQ.shells.length - SQ.idx, k = SQ.idx + Math.floor(RNG() * rest), v = SQ.shells[k];
+    SQ.know[p.s][k] = v; await wait(500);
+    if (mine) { await typeInfo(`…지직… ${k - SQ.idx + 1}번째… ${sqShellName(v)}.`, v ? 'l' : 'b', 1800); glitch(1); }
+    else { await wait(900); sqLog(`${p.name}이(가) 무전기 너머로 무언가를 들었다`, '', 2200); }
+    await wait(400); await consume(it);
+  },
+  async mirror(p, it) {
+    const ry0 = it.ry;
+    await tw(700, e => { it.ry = ry0 + Math.sin(e * Math.PI) * 1.2; it.rx = 0.55 + Math.sin(e * Math.PI) * 0.5; }, E.inout);
+    SFX.shimmer && SFX.shimmer(); flashCol('#f4e9da', 0.55, 700); glitch(3); sparkle(it.p, 'C', 24);
+    sqCam(camGun(40)); await wait(450);
+    const cur = SQ.idx; SQ.shells[cur] = !SQ.shells[cur];
+    for (let k = 0; k < 4; k++) { if (k === p.s) { if (cur in SQ.know[k]) SQ.know[k][cur] = SQ.shells[cur]; } else delete SQ.know[k][cur]; }
+    sparks(portWorld(), 22, [1.4, 0.6, 2.2], 0.45); SFX.shimmer && SFX.shimmer();
+    sqLog(p.s === SQ.me ? '거울 속에서 탄의 운명이 뒤집혔다' : `${p.name}이(가) 탄을 뒤틀었다 · 알던 정보가 흐려졌다`, 'e', 2600);
+    await wait(900); await consume(it);
+  },
+  async drink(p, it) {
+    const mine = p.s === SQ.me;
+    await shake(it, 400, 0.12); SFX.can && SFX.can(); drops(V3.add(it.p, [0, 0.07, 0]), 16, [0.55, 0.5, 0.45], 0.6); await wait(300);
+    const m = mouthW(p.s);
+    if (mine) sqCam({ ...camUse(), ta: [0, 2.1, 0] });
+    await moveItem(it, V3.lerp(it.p, m, 0.6), 380, (e, sc0, rx0) => { it.rx = rx0 + (-1.4 - rx0) * e; });
+    for (let i = 0; i < 5; i++) { SFX.gulp && SFX.gulp(); await wait(170); }
+    if (mine) sqCam(camUse());
+    await consume(it); SFX.heart && SFX.heart(); await wait(450); SFX.heart && SFX.heart(); await wait(400);
+    const good = RNG() < 0.5;
+    if (good) {
+      p.hp = Math.min(5, p.hp + 2); SFX.pop && SFX.pop('E'); flashCol('#e6c46a', 0.3, 600);
+      sparkle(mine ? M4.pt(curCamWorld, [0, 0, -0.5]) : headW(p.s), 'E', 30); sqLog(`${mine ? '나' : p.name} · 체력 +2!`, '', 2200);
+    } else {
+      p.hp -= 1; SFX.thud && SFX.thud(); S.shake = 0.8;
+      if (mine) { flashCol('#c20d12', 0.6, 600); lensSplash(6, false); } else { p.spr.jit = 1.2; tw(300, e => { p.spr.tint = [1 + 0.8 * (1 - e), 1, 1]; }); }
+      sqLog(`${mine ? '나' : p.name} · 체력 −1…`, 'k', 2200);
+      if (p.hp <= 0) { sqHudDraw(); await wait(400); await sqHitFx(p, p, true); await sqEliminate(p, null); }
+    }
+    sqHudDraw(); await wait(900);
+  },
+  async lighter(p, it) {
+    const mine = p.s === SQ.me;
+    SFX.flick && SFX.flick(); sparks(V3.add(it.p, [0, 0.06, 0]), 16, [2.4, 1.2, 0.3], 0.35);
+    await shake(it, 300, 0.05); sqCam(camGun(40));
+    const port = portWorld();
+    await moveItem(it, V3.add(port, [0.01, 0.02, 0.04]), 500, (e, sc0, rx0) => { it.sc = sc0 + (1.0 - sc0) * e; it.rx = rx0 * (1 - e); });
+    SFX.sizzle && SFX.sizzle(); S.heatPulse = 1.2;
+    for (let i = 0; i < 4; i++) { sparks(port, 8, [2.4, 1.0, 0.25], 0.3); await wait(120); }
+    const cur = SQ.idx;
+    if (!SQ.shells[cur]) {
+      const cand = []; for (let k = cur + 1; k < SQ.shells.length; k++) if (SQ.shells[k]) cand.push(k);
+      if (cand.length) { const k = cand[Math.floor(RNG() * cand.length)]; SQ.shells[k] = false; for (const kn of SQ.know) delete kn[k]; }
+      SQ.shells[cur] = true;
+    }
+    for (const kn of SQ.know) delete kn[cur]; SQ.know[p.s][cur] = true;
+    if (mine) {
+      const sh = { live: true, p: V3.add(port, [0, 0.004, 0]), ry: Math.PI / 2, vis: true }; S.shellsShown.push(sh);
+      await tw(300, e => { sh.p = V3.add(port, [0, 0.004 + 0.02 * E.out(e), 0]); });
+      sqLog('장전된 탄이 실탄으로 달아올랐다', 'k', 2400); await wait(800);
+      S.shellsShown.splice(S.shellsShown.indexOf(sh), 1);
+    } else { sqLog(`${p.name}이(가) 장전된 탄을 달궜다`, 'k', 2400); await wait(700); }
+    await consume(it);
+  },
+  async jade(p, it, t, a) {
+    const ry0 = it.ry; SFX.shimmer && SFX.shimmer();
+    await tw(600, e => { it.ry = ry0 + e * Math.PI * 4; it.p[1] += 0.001; }, E.inout);
+    SFX.pop && SFX.pop('E'); sparkle(it.p, 'E', 22); flashCol('#7fd2a3', 0.18, 500);
+    await consume(it);
+    const target = t && S.items.find(i => i.owner === t.s && i.slot === a.ts);
+    if (!target) return;
+    sqCam(camTop()); await wait(300);
+    target.slot = -1; sparks(target.p, 14, [0.5, 2.0, 1.0], 0.4); SFX.whoosh && SFX.whoosh();
+    const p0 = target.p.slice(), sc0 = target.sc;
+    await tw(450, e => { target.p = V3.add(p0, [Math.sin(e * 9) * 0.05 * e, 0.22 * E.out(e), Math.cos(e * 9) * 0.05 * e]); target.ry += 0.4; target.sc = sc0 + (1.3 - sc0) * e; }, E.lin);
+    sqLog(`${p.s === SQ.me ? '나' : p.name} ← ${t.s === SQ.me ? '나' : t.name} · ${target.d.name} 강탈`, 'e', 2600);
+    if (t.s !== SQ.me) sqSay(t.s, ['야!', '돌려놔.', '…어이.'][Math.floor(Math.random() * 3)], 1400);
+    await sqPlaceItem(target, p.s); await wait(300);
+  },
+  async candy(p, it) {
+    const mine = p.s === SQ.me, ry0 = it.ry; SFX.creak && SFX.creak();
+    await tw(450, e => { it.ry = ry0 + e * Math.PI * 4; }, E.out);
+    sparks(it.p, 12, [2, 0.6, 1.2], 0.35);
+    await moveItem(it, mouthW(p.s), 380, (e, sc0) => { it.sc = sc0 * (1 - 0.3 * e); });
+    SFX.crunch && SFX.crunch();
+    if (mine) { it.camAttach = [-0.1, -0.11, -0.3]; it.rx = 1.2; it.ry = 0.7; it.sc = 0.9; it.wornMe = 'candy'; }
+    else { const c = p.c; it.wornS = p.s; it.wornAt = [c.headX + 0.05, c.chin + 0.03, OPP_Z + 0.06]; it.rx = 1.3; it.ry = -0.5; it.sc = 1.1; }
+    p.candy = 1; sqHudDraw();
+    sqLog(`${mine ? '나' : p.name} · 카론의 사탕 (다음 차례까지 맞으면 반사)`, 'e', 2600); await wait(800);
+  },
+};
+
+// ---- shooting ----
+function sqKillDef(shooter, victim) { return shooter && victim && shooter !== victim ? cosOf('kill', (shooter.sk || {}).kill) : null; }
+async function sqShoot(p, tg) {
+  const t = SQ.P[tg], self = tg === p.s, mine = p.s === SQ.me, atMe = tg === SQ.me;
+  SQ.gunBy = p.s; SQ.aimAt = tg; sqHudDraw();
+  SFX.rack && SFX.rack();
+  if (!mine) {   // pick it up
+    sqCam(camLook(p.s));
+    await moveGun(sqHoldPose(p.s), 420, E.out); SFX.thunk && SFX.thunk(); p.spr.jit = 0.35; await wait(200);
+  }
+  // face each other
+  if (self) await sqFace([[p.s, null]]);
+  else await sqFace([[p.s, tg], [tg, p.s]]);
+  if (mine) {
+    if (self) { sqCam({ pos: EYE(), ta: [0, 2.4, SEAT_R - 0.9], fov: 64, hf: 0 }); await moveGun(P_SELF(), 600); }
+    else { sqCam(camLook(tg)); await moveGun(P_AIM(), 550); }
+  } else if (self) {
+    sqCam(camLook(p.s)); sqSetTex(p.s, p.c.art.self ? 'self' : 'idle'); snapGun(sqSelfPose(p.s)); SFX.load && SFX.load(); S.shake = 0.12;
+  } else if (atMe) {
+    sqCam(camLook(p.s)); sqSetTex(p.s, 'aim'); snapGun(sqAimMePose(p.s)); SFX.rack && SFX.rack(); S.shake = 0.14;
+  } else {
+    sqCam(camPair(p.s, tg)); sqSetTex(p.s, 'aim'); snapGun(sqAimAtPose(p.s, tg)); SFX.rack && SFX.rack(); S.shake = 0.1;
+  }
+  sqLog(self ? `${mine ? '나' : p.name} → 자기 자신` : `${mine ? '나' : p.name} → ${atMe ? '나' : t.name}`, '', 2200);
+  if (!mine && !self && Math.random() < 0.45) sqSay(p.s, ['각오해.', '미안하게 됐어.', '움직이지 마.', '이번엔 너다.'][Math.floor(Math.random() * 4)], 1300);
+  S.tremble = mine ? 0.6 : 0; if (!mine) S.oppTremble = 0.3; await wait(mine ? 650 : 1000); S.tremble = 0; S.oppTremble = 0;
+  // fire
+  const live = SQ.shells[SQ.idx]; SQ.idx++; if (live) SQ.pubLive--; SQ.pubN--;
+  const dmg = SQ.dmg; SQ.dmg = 1;
+  const mz = muzzleWorld();
+  if (live) {
+    SFX.bang(); flashFx(mz); gunFireFx(mz); S.gun.kick = 1; S.shake = atMe ? 1.4 : 0.9; swing(1);
+    const blocked = t.candy && !self;
+    if (blocked) {
+      sqLog(`${t.s === SQ.me ? '나' : t.name}의 사탕 · 피해 반사!`, 'e', 2600); SFX.shimmer && SFX.shimmer(); sparks(headW(t.s), 30, [2, 0.6, 1.2], 0.6); await wait(600);
+      t.candy = 0; sqUnwear(t.s, 'candy');
+      p.hp -= 1; await sqHitFx(p, t, p.hp <= 0); if (p.hp <= 0) await sqEliminate(p, t);
+    } else {
+      t.hp -= dmg; const dead = t.hp <= 0; sqHudDraw();
+      await sqHitFx(t, p, dead);
+      if (dead) await sqEliminate(t, p);
+      else if (!self && !mine && p.alive && Math.random() < 0.55) sqSay(p.s, p.c.lines.hit, 1500);
+    }
+  } else {
+    SFX.click(); S.gun.kick = 0.15; swing(0.15); await wait(450);
+    sqLog(self ? `공탄 · ${mine ? '한 번 더!' : p.name + '의 차례가 이어집니다'}` : '공탄', '', 2000);
+    if (!mine && atMe && p.c.art.aimMiss) { sqSetTex(p.s, 'aimMiss'); sqSay(p.s, p.c.lines.miss, 1300); await wait(800); }
+    else if (!mine && self) { if (p.c.art.selfOk) sqSetTex(p.s, 'selfOk'); sqSay(p.s, p.c.lines.relief, 1300); await wait(700); }
+    else if (!mine && !self) { sqSay(p.s, p.c.lines.miss, 1300); if (!atMe && t.alive) setTimeout(() => sqSay(tg, t.c.lines.smug, 1300), 500); }
+    if (mine && self) hint('…휴, 공탄이다. 한 번 더!');
+    await wait(400); hint('');
+  }
+  sqHudDraw();
+  if (!sqOver()) { SFX.rack && SFX.rack(); eject(live); S.gun.kick = 0.3; await wait(250); }
+  if (p.alive && p.s !== SQ.me) sqSetTex(p.s, 'idle');
+  await moveGun(poseTable(), 550); SQ.gunBy = -1; SFX.thunk && SFX.thunk();
+  await sqFace(SQ.P.filter(x => x.s !== SQ.me).map(x => [x.s, null]), 220);
+  sqCam(camOverview());
+  return !live && self;
+}
+// someone got hit by a live round. `dead`: no lives left
+async function sqHitFx(t, shooter, dead) {
+  const self = t === shooter, KD = sqKillDef(shooter, t), th = setBT(KD) || { hs: 260, flash: '#8a0c08', pflash: '#c01010' };
+  if (t.s === SQ.me) {
+    flashCol('#fff6e8', 1, 90); setTimeout(() => flashCol(th.pflash || '#c01010', 0.9, 900), 90);
+    SFX.splat(); SFX.body && SFX.body(); SFX.ring && SFX.ring();
+    if (KD) killFx(KD, M4.pt(curCamWorld, [0, -0.02, -0.45]), 'p');
+    lensSplash(16, false); S.hurt = 1; S.timeScale = 0.1; setTimeout(() => { S.timeScale = 1; }, (th.hs || 300));
+    S.blood[t.k] = (S.blood[t.k] || 0) + 0.26; bigSplats(1, 3);
+    const p0 = S.cam.pos.slice(), t0 = S.cam.ta.slice(), sd = Math.random() < 0.5 ? -1 : 1;
+    S.camLock = true;
+    await tw(180, e => { S.cam.pos = V3.lerp(p0, V3.add(p0, [0.04 * sd, 0.07, 0.3]), E.out(e)); S.cam.ta = V3.lerp(t0, V3.add(t0, [0.5 * sd, 1.6, 0]), E.out(e)); S.roll = 0.3 * sd * e; }, E.lin);
+    S.shake = 1.3; SFX.heart && SFX.heart(); await wait(600);
+    if (dead || t.k !== 'lei') await fade($('black'), 1, 450);
+    S.camLock = false; S.roll = 0;
+    if (dead) { sqCam(camOverview(), true); S.hurt = 0.3; await wait(500); await fade($('black'), 0, 600); return; }
+    if (t.k !== 'lei') await sqRewind(() => { sqCam(camOverview(), true); });
+    else { S.cam = { pos: p0, ta: t0, fov: S.cam.fov, hf: S.cam.hf }; }
+    setBT(null); return;
+  }
+  const sp = t.spr, head = headW(t.s);
+  const toCam = V3.norm(V3.sub(S.cam.pos, head)), back = V3.norm(V3.sub(head, shooter ? sqSeatPt(shooter.s) : S.cam.pos));
+  S.blood[t.k] = (S.blood[t.k] || 0) + 0.26; addSpl(t.k, 4, true);
+  S.gunBlood = Math.min(1, S.gunBlood + 0.15);
+  if (t.k === 'lei' && !dead) {   // the tiger takes it standing
+    sqSetTex(t.s, 'hit'); sp.jit = 1.2; SFX.splat();
+    burst(head, 220, self ? [0, 1, 0] : back, 1.3, 2.6); burst(head, 90, toCam, 1.0, 1.5); mist(head, 24, back); t.spurt = 0.8; S.shake = 0.7; SFX.body && SFX.body();
+    if (shooter && shooter.s === SQ.me) { flashCol('#8a0c08', 0.3, 380); }
+    for (let i = 0; i < 2; i++) addSplat(sp.x * 0.7 + rnd(-0.2, 0.2), sp.z * 0.7 + rnd(-0.2, 0.2), rnd(0.06, 0.12));
+    if (KD) killFx(KD, head, 'o');
+    S.timeScale = 0.15; setTimeout(() => { S.timeScale = 1; }, 220);
+    if (shooter && shooter.s === SQ.me) lensSplash(18, false); else if (sqRel(t.s) !== 2) lensSplash(5, false);
+    await tw(240, e => { sp.tilt = -0.12 * Math.sin(e * Math.PI); });
+    sqSay(t.s, ['허, 제법이구마.', '아따, 따끔하네잉.', '이 정도로는 안 넘어간다잉.'][Math.floor(Math.random() * 3)], 1600);
+    await wait(900); sqSetTex(t.s, 'idle'); setBT(null); return;
+  }
+  sp.tex = (t.c.art.self && sp.tex === t.c.art.self && t.c.art.selfX) ? t.c.art.selfX : t.c.texX; sp.jit = 1.3;
+  const byMe = shooter && shooter.s === SQ.me, near = byMe || sqRel(t.s) !== 2;
+  // punch the camera in on the victim
+  const c0 = { pos: S.camGoal.pos.slice(), ta: S.camGoal.ta.slice(), fov: S.camGoal.fov, hf: S.camGoal.hf };
+  { const h2 = headW(t.s), d = V3.norm(V3.sub(h2, EYE())), cp = V3.add(EYE(), V3.mul(d, sqRel(t.s) === 2 ? 1.1 : 0.55)); if (!byMe) sqCam({ pos: cp, ta: [h2[0], h2[1] - 0.25, h2[2]], fov: 36, hf: 0 }, true); else { S.cam.fov = Math.max(26, S.cam.fov - 10); } }
+  addSpl(t.k, 3, true); S.blood[t.k] = (S.blood[t.k] || 0) + 0.2;
+  burst(head, 300, self ? [0, 1.3, 0.05] : back, 1.5, self ? 3.4 : 3.0);
+  burst(head, 140, toCam, 1.1, 1.8);
+  burst(V3.add(head, [0, -0.15, 0]), 60, V3.add(back, [0, 0.6, 0]), 0.8, 1.4);
+  mist(head, 32, self ? [0, 1, 0] : back);
+  for (let i = 0; i < 6; i++) addSplat(sp.x * 0.72 + rnd(-0.3, 0.3), sp.z * 0.72 + rnd(-0.3, 0.3), rnd(0.05, 0.15));
+  for (let i = 0; i < 3; i++) addSplat(sp.x * (1 + rnd(0.05, 0.25)) / TR * 0.99, sp.z * (1 + rnd(0.05, 0.25)) / TR * 0.99, rnd(0.04, 0.09));
+  if (KD) killFx(KD, head, 'o');
+  t.spurt = 1.6;
+  SFX.splat(); SFX.body && SFX.body(); S.shake = Math.max(S.shake, byMe ? 1.0 : 0.8);
+  S.timeScale = 0.1; setTimeout(() => { S.timeScale = 1; }, (th.hs || 260) + 120);
+  tw(160, e => { sp.tint = [1 + 0.7 * (1 - e), 1, 1]; });
+  if (byMe) { lensSplash(KD ? 36 : 30, false); const f = $('flash'); f.style.background = th.flash || '#fff6e8'; f.style.transition = 'none'; f.style.opacity = KD ? 0.45 : 0.32; requestAnimationFrame(() => { f.style.transition = `opacity ${380 / window.LBR.SPD}ms`; f.style.opacity = 0; }); }
+  else if (near) lensSplash(8, false);
+  const rs = Math.random() < 0.5 ? -1 : 1;
+  if (!self) {   // blown backwards off the feet
+    await tw(200, e => { sp.tilt = -0.32 * e; sp.roll = rs * 0.06 * e; sp.y = 0.03 * Math.sin(e * Math.PI); }, E.out);
+    await wait(380); SFX.thud && SFX.thud(); sp.jit = 0.7;
+    await tw(130, e => { sp.tilt = -0.32 + 0.08 * Math.sin(e * Math.PI); });
+    await wait(260); t.spurt = 0;
+    await tw(520, e => { sp.tilt = -0.32 - 1.15 * e; sp.y = -0.1 * e; sp.roll = rs * (0.06 + 0.12 * e); }, E.in);
+  } else {       // drops to the knees, then topples forward
+    await wait(700); SFX.thud && SFX.thud(); sp.jit = 0.9; burst([head[0], head[1] - 0.15, head[2]], 50, [0, 0.6, 0], 0.6, 1.2);
+    await tw(140, e => { sp.y = -0.13 * e; }, E.in);
+    await wait(420); t.spurt = 0;
+    await tw(380, e => { sp.tilt = 1.3 * e; sp.y = -0.13 - 0.75 * e; sp.roll = rs * 0.08 * e; }, E.in);
+  }
+  sp.vis = false; S.shake = 0.35; SFX.thud && SFX.thud(); SFX.body && SFX.body();
+  for (let i = 0; i < 3; i++) addSplat(sp.x * 0.78 + rnd(-0.2, 0.2), sp.z * 0.78 + rnd(-0.2, 0.2), rnd(0.06, 0.14));
+  await wait(450);
+  if (byMe) { hint('…'); await lensWipe(520); hint(''); await wait(250); }
+  if (!byMe) sqCam(c0);
+  setBT(null);
+  if (dead) return;
+  await sqRewind(() => { Object.assign(sp, { tex: t.c.tex, y: 0, tilt: 0, roll: 0, vis: true, tint: [1, 1, 1] }); });
+}
+async function sqRewind(restore) {
+  const black = $('black');
+  if (+black.style.opacity < 0.9) await fade(black, 1, 300);
+  $('clock').classList.add('on');
+  for (let i = 0; i < 4; i++) { SFX.tick && SFX.tick(); await wait(230); }
+  S.parts = []; lensClear(); S.hurt = 0; restore();
+  $('clock').classList.remove('on');
+  await fade(black, 0, 420);
+}
+
+// ---- local human input: tap items / the shotgun / the people, like in the duel ----
+function sqSetPick(seats) { SQ.pick = seats ? new Set(seats) : null; $('sqHud').classList.toggle('sqpick', !!seats); sqHudDraw(); }
+function sqSeatAt(x, y) {
+  if (!S.lastVP || !SQ.pick) return -1;
+  let best = -1, bd = 1e9;
+  for (const s of SQ.pick) {
+    const p = SQ.P[s]; if (s === SQ.me || !p.alive) continue;
+    const sp = p.spr, b = sqScreen([sp.x, 0.2, sp.z]), h = sqScreen([sp.x, p.c.h || SPR_H, sp.z]);
+    if (b[2] > 1 || h[2] > 1) continue;
+    const wpx = Math.abs(b[1] - h[1]) * 0.42 + 30, cx = (b[0] + h[0]) / 2;
+    if (x > cx - wpx / 2 && x < cx + wpx / 2 && y > h[1] - 20 && y < b[1] + 20) { const d = Math.abs(x - cx); if (d < bd) { bd = d; best = s; } }
+  }
+  return best;
+}
+function sqSeatTap(s) { const r = SQ.seatRes; if (!r || !SQ.pick || !SQ.pick.has(s)) return false; SQ.seatRes = null; SFX.click && SFX.click(); r(s); return true; }
+window.sqTap = (x, y) => { if (S.scene !== 'squad') return false; if (SQ.seatRes) { const s = sqSeatAt(x, y); if (s >= 0) { sqSeatTap(s); return true; } } return false; };
+function sqWaitSeat(seats) { sqSetPick(seats); return new Promise(r => { SQ.seatRes = v => { sqSetPick(null); r(v); }; }); }
+async function sqHumanAct(p) {
+  const ui = SQ.ui = { p, done: false };
+  try {
+    for (;;) {
+      if (SQ.over || !p.alive) return { t: 'shoot', tg: p.s };
+      sqCam(camMine()); S.glowOn = true;
+      const mine = sqItemsOf(p.s).length;
+      hint(mine ? '아이템을 눌러 쓰거나, 샷건을 집으세요' : '가운데 샷건을 눌러 집으세요');
+      if (window.LBR.sqAuto) setTimeout(() => sqAutoAct(), 300 / window.LBR.SPD);
+      const act = await new Promise(r => { actRes = r; ui.act = r; });
+      ui.act = null; S.glowOn = false; hint('');
+      if (act.auto) return act.auto;
+      if (act.item) {
+        const it = act.item, err = sqValid(p, it, null);
+        if (err) { hint(err); SFX.click(); const y0 = it.p[1]; await tw(240, e => { it.p[1] = y0 + 0.02 * Math.sin(e * Math.PI * 3); }); await wait(900); hint(''); continue; }
+        if (it.d.id === 'cuffs') {
+          const ts = SQ.P.filter(t => t.alive && t.s !== p.s && !t.cuffed && !t.immune).map(t => t.s);
+          hideCard(); S.cardLock = true; sqCam(camOverview()); hint('수갑을 채울 상대를 누르세요'); sqChoiceShow(false, '취소');
+          const r = await Promise.race([sqWaitSeat(ts), sqChoiceWait()]); sqChoiceHide(); hint('');
+          S.cardLock = false;
+          if (r === 'cancel' || r == null || r < 0) { sqSetPick(null); SQ.seatRes = null; continue; }
+          return { t: 'use', slot: it.slot, tg: r };
+        }
+        if (it.d.id === 'jade') {
+          hideCard(); sqCam(camTop()); hint('빼앗을 상대 아이템을 누르세요'); sqChoiceShow(false, '취소');
+          const r = await Promise.race([new Promise(res => { stealRes = res; ui.steal = res; }), sqChoiceWait()]); sqChoiceHide(); stealRes = null; hint('');
+          if (!r || r === 'cancel') continue;
+          return { t: 'use', slot: it.slot, tg: r.owner, ts: r.slot };
+        }
+        return { t: 'use', slot: it.slot };
+      }
+      // the shotgun
+      SFX.rack(); await moveGun(P_HOLD(), 600, E.out);
+      hideCard(); S.cardLock = true; sqCam(camOverview()); hint('쏠 사람을 누르세요');
+      const ts = SQ.P.filter(t => t.alive && t.s !== p.s).map(t => t.s);
+      sqChoiceShow(true, '내려놓기');
+      const r = await Promise.race([sqWaitSeat(ts), sqChoiceWait()]); sqChoiceHide(); sqSetPick(null); SQ.seatRes = null; hint('');
+      S.cardLock = false;
+      if (r === 'me') return { t: 'shoot', tg: p.s };
+      if (typeof r === 'number' && r >= 0) return { t: 'shoot', tg: r };
+      SFX.load && SFX.load(); await moveGun(poseTable(), 500);
+    }
+  } finally { S.cardLock = false; ui.done = true; SQ.ui = null; actRes = null; stealRes = null; sqSetPick(null); SQ.seatRes = null; sqChoiceHide(); S.glowOn = false; }
+}
+function sqChoiceShow(me, cancelTxt) { $('cMe').hidden = !me; $('cOpp').hidden = true; $('cCancel').textContent = cancelTxt; $('choice').classList.add('on'); }
+function sqChoiceHide() { $('choice').classList.remove('on'); $('cOpp').hidden = false; $('cMe').hidden = false; $('cCancel').textContent = '내려놓기'; choiceRes = null; }
+function sqChoiceWait() { return new Promise(r => { choiceRes = v => r(v); }); }
+function sqAutoAct(timeout) {
+  const ui = SQ.ui; if (!ui || ui.done) return;
+  if (timeout) hint('시간 초과 · 아무에게나 쏩니다');
+  const ts = SQ.P.filter(t => t.alive && t.s !== ui.p.s);
+  const tg = Math.random() < 0.3 || !ts.length ? ui.p.s : ts[Math.floor(Math.random() * ts.length)].s;
+  if (ui.act) { const r = ui.act; ui.act = null; actRes = null; r({ auto: { t: 'shoot', tg } }); return; }
+  if (SQ.seatRes) { if (tg === ui.p.s && choiceRes) { const c = choiceRes; choiceRes = null; c('me'); } else if (SQ.pick && SQ.pick.has(tg)) sqSeatTap(tg); else if (choiceRes) { const c = choiceRes; choiceRes = null; c('cancel'); } return; }
+  if (choiceRes) { const c = choiceRes; choiceRes = null; c('cancel'); }
+}
+$('sqQuit').onclick = () => { if (SQ.over || confirm('스쿼드전에서 나갈까요? 남은 사람들은 계속 진행합니다.')) { try { SqDB.del('sqp/' + SQ.code + '/' + SQ_KEYS[SQ.me]); } catch (e) { } location.reload(); } };
+
+// ---- AI (deterministic: shared RNG only) ----
+function sqAI(p) {
+  const has = id => sqItemsOf(p.s).find(i => i.d.id === id);
+  const use = (id, extra) => { const it = has(id); if (!it || p.aiUsed[id]) return null; if (sqValid(p, it, extra || null)) return null; p.aiUsed[id] = true; return Object.assign({ t: 'use', slot: it.slot }, extra || {}); };
+  const opps = SQ.P.filter(t => t.alive && t.s !== p.s);
+  const kn = SQ.know[p.s][SQ.idx];
+  const pr = SQ.pubN > 0 ? SQ.pubLive / SQ.pubN : 0.5;
+  const pickT = () => {
+    const k = opps.filter(t => t.hp <= SQ.dmg && !t.candy); if (k.length) return k[Math.floor(RNG() * k.length)];
+    const nc = opps.filter(t => !t.candy), pool = nc.length ? nc : opps, mh = Math.min(...pool.map(t => t.hp)), lo = pool.filter(t => t.hp === mh);
+    return lo[Math.floor(RNG() * lo.length)];
+  };
+  let a;
+  if (p.hp < 5 && (a = use('jelly'))) return a;
+  if (p.hp <= 2 && !p.candy && (a = use('candy'))) return a;
+  if (kn === undefined && (a = use('mag'))) return a;
+  if (kn === false && (a = use('mirror'))) return a;
+  if (kn === true && SQ.dmg === 1 && (a = use('cig'))) return a;
+  if (kn === undefined && has('cig') && !p.aiUsed.cig && (a = use('lighter'))) return a;
+  if (kn === undefined && pr > 0.3 && pr < 0.7 && (a = use('canteen'))) return a;
+  if (has('cuffs') && !p.aiUsed.cuffs) { const ts = opps.filter(t => !t.cuffed && !t.immune); if (ts.length) { const nx = sqNext(p.s), t = ts.find(x => x.s === nx) || ts[0]; if ((a = use('cuffs', { tg: t.s }))) return a; } }
+  if (has('jade') && !p.aiUsed.jade && sqFreeSlot(p.s) >= 0) {
+    const rank = { cig: 5, lighter: 5, mag: 4, jelly: 4, mirror: 3, candy: 3, cuffs: 2, radio: 2, canteen: 1, drink: 1, jade: 0 };
+    let best = null; for (const t of opps) for (const x of sqItemsOf(t.s)) if (!best || rank[x.d.id] > rank[best.x.d.id]) best = { t, x };
+    if (best && rank[best.x.d.id] >= 2 && (a = use('jade', { tg: best.t.s, ts: best.x.slot }))) return a;
+  }
+  if (p.hp >= 2 && p.hp <= 3 && (a = use('drink'))) return a;
+  if (kn === undefined && SQ.shells.length - SQ.idx > 1 && (a = use('radio'))) return a;
+  const k2 = SQ.know[p.s][SQ.idx];
+  if (k2 === true) return { t: 'shoot', tg: pickT().s };
+  if (k2 === false) return { t: 'shoot', tg: p.s };
+  if (pr >= 0.5) return { t: 'shoot', tg: pickT().s };
+  return { t: 'shoot', tg: RNG() < 0.15 ? pickT().s : p.s };
+}
+
+// ---- end + rewards ----
+async function sqEnd() {
+  SQ.over = true; sqClock(null, false); hint(''); sqChoiceHide();
+  const win = sqAlive()[0], rank = [win, ...SQ.outOrder.slice().reverse().map(s => SQ.P[s])].filter(Boolean);
+  const me = SQ.P[SQ.me], place = rank.indexOf(me) + 1;
+  if (win) { if (win.s !== SQ.me) { sqCam(camLook(win.s)); sqSay(win.s, win.c.lines.smug, 2400); } bannerShow(`${win.s === SQ.me ? '나' : win.name} 최후의 1인!`, 2200); SFX.shimmer && SFX.shimmer(); }
+  await wait(2600);
+  let ek = 0;
+  if (me.human) { ek = (SQ_REW[place - 1] || 0) + me.kills * SQ_KILL; addEk(ek); PROF.st = PROF.st || {}; PROF.st.sqPlay = (PROF.st.sqPlay || 0) + 1; if (place === 1) PROF.st.sqWin = (PROF.st.sqWin || 0) + 1; saveProf(); }
+  $('endT').textContent = place === 1 ? '최후의 1인!' : `${place}위`; $('endT').className = place === 1 ? 'win' : 'lose';
+  $('endS').textContent = `스쿼드전 · 라운드 ${SQ.round} · 처치 ${me.kills}`;
+  $('endR').innerHTML = `<ol class="sq-rank">${rank.map((p, i) => `<li class="${p.s === SQ.me ? 'me' : ''}"><b>${i + 1}</b>${p.human ? nkHtml(p.name, p.ti) : esc(p.name)}<small>${p.c.name} · 처치 ${p.kills}${p.left ? ' · 탈주' : ''}</small></li>`).join('')}</ol>` + (ek ? `<p class="mnote">보상 · 엔케팔린 +${ek.toLocaleString()} (순위 ${(SQ_REW[place - 1] || 0)} + 처치 ${me.kills}×${SQ_KILL})</p>` : '');
+  $('endA').innerHTML = ''; $('again').textContent = '메뉴로';
+  $('end').hidden = false; $('sqHud').hidden = true;
+  bgm('lobby', 2000);
+  setTimeout(() => { if (SQ.code) { SqDB.del('sqm/' + SQ.code); SqDB.del('sqp/' + SQ.code); SqDB.del('sq/' + SQ.code); } }, 8000);
+}
+$('again').addEventListener('click', e => { if (S.scene === 'squad') { e.stopImmediatePropagation(); location.reload(); } }, true);
+
+/*__SQ_END__*/
 
 Promise.all([loadTex('heath', IMG.heath), loadTex('heathX', IMG.heathX), loadTex('ish', IMG.ish), loadTex('ishX', IMG.ishX), loadTex('dq', IMG.dq), ...['hIdle', 'hIdleX', 'hSelf', 'hSelfX', 'hSelfOk', 'hAim', 'hAimMiss', 'hSelfH', 'hAimH', 'iIdle', 'iIdleX', 'iSelf', 'iSelfX', 'iSelfOk', 'iAim', 'iAimMiss', 'iSelfH', 'iAimH', 'stGregor', 'stRodion', 'stOutis', 'stDante', 'stFaust', 'stYisang', 'stHonglu', 'stRyoshu', 'stLeiheng', 'gIdle', 'gIdleX', 'gAim', 'gAimMiss', 'gAimH', 'gSelf', 'gSelfOk', 'gSelfH', 'gSelfX', 'gPtsd', 'lIdle', 'lIdleX', 'lAim', 'lAimMiss', 'lHit'].map(k => loadTex(k, IMG[k])), loadTex('neonTx', neonURL())]).then(() => {
   window.LBR.ready = true;
