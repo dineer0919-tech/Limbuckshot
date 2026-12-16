@@ -164,6 +164,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <button class="mi" data-v="story" id="offBtn"><b>오프라인</b><small>스토리 모드 · AI 대전</small></button>
         <button class="mi" data-v="online" id="onlineBtn"><b>온라인</b><small>빠른 매칭 · 친구와 대전</small></button>
         <button class="mi" data-v="title" id="achBtn"><b>업적</b><small>도전 업적 · 칭호 · 보상</small><em id="achBadge" hidden></em></button>
+        <button class="mi" id="attBtn"><b>출석</b><small>일일 출석 보상 · 엔케팔린 · 랜덤 칭호</small><em id="attBadge" hidden></em></button>
         <button class="mi" data-v="shop" id="shopBtn"><b>상점</b><small>스킨 뽑기 · 총 · 테이블 · 아이템 · 킬 이펙트</small></button>
         <button class="mi" data-v="how" id="howBtn"><b>게임 방법</b><small>사진으로 보는 규칙과 아이템</small></button>
       </nav>
@@ -5911,6 +5912,7 @@ function titleGo() {
   const tl = $('title'); tl.classList.add('gone'); setTimeout(() => { tl.hidden = true; }, 900);
   $('start').hidden = false; $('start').classList.add('menuOn');
   setTimeout(() => { try { lobbyEnter(); } catch (e) { } }, 600);   // be visible to everyone while the game is open
+  setTimeout(() => { try { welcomeFlow(); } catch (e) { console.error(e); } }, 1300);
 }
 $('title').addEventListener('click', titleGo);
 addEventListener('keydown', () => { if (!$('title').hidden) titleGo(); });
@@ -6527,6 +6529,146 @@ $('mGo').onclick = async () => {
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('mGo').click(); });
 $('roomCancel').onclick = () => { roomTok++; clearInterval(mmTick); try { Net.mmClear && Net.mmClear(); } catch (e) { } try { Lobby.cancelInvite(); } catch (e) { } Net.leave(); if (Net === LocalNet) { Net.taken = false; Net._joined = null; } $('room').hidden = true; $('roomCopy').textContent = '코드 복사'; const ask = $('roomAsk').textContent; mnote(ask === '빠른 매칭' ? '매칭을 취소했습니다.' : ask === '대결 신청' ? '신청을 취소했습니다.' : ask === '대결 수락' ? '연결을 취소했습니다.' : '방을 닫았습니다.'); };
 $('roomCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('roomCode').textContent).then(() => { $('roomCopy').textContent = '복사됨'; }, () => { }); };
+
+// ================= welcome gift + daily attendance =================
+const GIFT_URL = 'https://arca.live/b/lobotomycoperation/192161590';
+const ATT = [
+  { ek: 100 }, { ek: 150 }, { ek: 200 }, { ek: 250 }, { ek: 300 }, { ek: 400 }, { title: true, ek: 200 },
+  { ek: 150 }, { ek: 200 }, { ek: 250 }, { ek: 300 }, { ek: 400 }, { ek: 500 }, { title: true, ek: 1000 },
+];
+const ATT_LUCK = 0.1;   // on ordinary days, a 10% chance of a bonus random title
+function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function attState() { const a = PROF.st.att && typeof PROF.st.att === 'object' ? PROF.st.att : { n: 0, last: '' }; PROF.st.att = a; return a; }
+function attReady() { return attState().last !== todayKey(); }
+function attBadge() { const b = $('attBadge'); if (b) { b.hidden = !attReady(); b.textContent = '!'; } }
+function randomTitle() { const pool = Object.keys(TITLES).filter(id => TITLES[id].shop && !PROF.titles.includes(id)); return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null; }
+(function attUi() {
+  const css = `
+.lbpop{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:16px;animation:lbpIn .25s ease-out}
+.lbpop[hidden]{display:none}
+@keyframes lbpIn{from{opacity:0}}
+.lbpop .lbc{position:relative;width:min(94vw,460px);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#1a0c0a,#0c0606);border:1px solid #6a2a22;box-shadow:0 0 40px rgba(160,20,10,.35);padding:22px 20px 18px;color:#efe6d8;font:14px var(--ui);text-align:center;animation:lbpUp .35s cubic-bezier(.2,1.3,.4,1)}
+@keyframes lbpUp{from{transform:translateY(20px) scale(.96)}}
+.lbpop .lbk{margin:0;font:700 11px var(--ui);letter-spacing:.3em;color:#c0261d}
+.lbpop h3{margin:8px 0 4px;font:26px "Black Han Sans",var(--disp);line-height:1.25}
+.lbpop p.lbd{margin:6px 0 0;color:#cdbca4;line-height:1.6;font-size:13px}
+.lbpop .lbx{position:absolute;top:8px;right:10px;background:none;border:0;color:#8a7a68;font-size:20px;cursor:pointer}
+.lbpop .gift-ek{margin:16px auto 6px;display:inline-flex;align-items:center;gap:8px;font:34px "Black Han Sans",var(--disp);color:#7ef0dc;text-shadow:0 0 16px rgba(80,230,210,.6)}
+.lbpop .gift-ek i.ek{width:26px;height:26px}
+.lbpop .lbrow{display:flex;gap:8px;margin-top:16px}
+.lbpop .lbrow button{flex:1;font:700 14px var(--ui);padding:12px 10px;cursor:pointer;border:1px solid #6a2a22;background:#2a1412;color:#efe6d8}
+.lbpop .lbrow button.main{background:linear-gradient(90deg,#8e1a14,#c0261d);border-color:#ff5a48}
+.lbpop .lbrow button.arca{background:#13233a;border-color:#4a8ae0;color:#cfe2ff}
+.lbpop .lbrow button:disabled{opacity:.45;cursor:default}
+.att-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:14px}
+.att-d{position:relative;aspect-ratio:1/1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid #3a201c;background:rgba(20,10,8,.8);font-size:10px;color:#a8977f;overflow:hidden}
+.att-d b{font:700 9px var(--ui);color:#8a7a68}
+.att-d span{font:700 11px var(--ui);color:#efe6d8;white-space:nowrap}
+.att-d.t span{color:#ffcf7a}
+.att-d.t{border-color:#8a6a2a;background:radial-gradient(circle at 50% 40%,rgba(120,80,20,.5),rgba(20,10,8,.9))}
+.att-d.done{opacity:.5}
+.att-d.done::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:30px "Black Han Sans",sans-serif;color:#ff4a3a;transform:rotate(-12deg);text-shadow:0 0 6px #000;opacity:.95}
+.att-d.today{border-color:#ff4a3a;box-shadow:0 0 12px rgba(255,60,40,.55) inset;opacity:1}
+.att-d.today.stamp::after{animation:attStamp .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes attStamp{from{transform:rotate(-12deg) scale(2.4);opacity:0}}
+.att-res{margin-top:12px;min-height:22px;font-size:13px;color:#ffcf7a;line-height:1.7}
+.att-res .tb{font-size:12px}
+.mi #attBadge,.mi em#attBadge{position:absolute;top:8px;right:10px;width:18px;height:18px;border-radius:50%;background:#e0261d;color:#fff;font:700 11px var(--ui);display:flex;align-items:center;justify-content:center;font-style:normal}
+#attBtn{position:relative}
+#attBadge[hidden]{display:none !important}
+.lbpop .lbc{font-family:"Do Hyeon",var(--ui)}
+.lbpop h3{font-family:"Black Han Sans",var(--disp);font-size:28px;letter-spacing:.01em;text-shadow:0 0 14px rgba(255,60,40,.35)}
+.lbpop p.lbd,.att-res,.att-d span,.lbpop .lbrow button{font-family:"Do Hyeon",var(--ui);font-weight:400}
+.lbpop p.lbd{font-size:15px}.lbpop .lbrow button{font-size:17px}.att-res{font-size:16px}.att-d span{font-size:13px}
+.lbpop .gift-ek{font-family:"Black Han Sans",var(--disp);transition:transform .2s}
+.lbpop .lbc.got{animation:lbGot .6s ease-out}
+@keyframes lbGot{0%{box-shadow:0 0 0 rgba(80,230,210,0)}30%{box-shadow:0 0 80px rgba(80,230,210,.8);transform:scale(1.03)}100%{box-shadow:0 0 40px rgba(160,20,10,.35)}}
+.lbpop .gift-ek.pop{animation:lbEk .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes lbEk{from{transform:scale(1.6)}}
+.lb-burst{position:absolute;left:50%;top:50%;width:10px;height:10px;pointer-events:none}
+.lb-burst i{position:absolute;width:8px;height:8px;border-radius:2px;animation:lbB 1s ease-out forwards}
+@keyframes lbB{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+.lb-got{margin-top:10px;font:22px "Black Han Sans",var(--disp);color:#ffcf7a;animation:lbEk .45s cubic-bezier(.2,1.6,.4,1)}
+.att-res.on{animation:lbEk .45s cubic-bezier(.2,1.6,.4,1)}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="lbpop" id="giftPop" hidden><div class="lbc">
+      <p class="lbk">THANK YOU</p>
+      <h3>림벅샷 메인 게시글<br>조회수 2,500 · 추천 25 돌파!</h3>
+      <p class="lbd">봐 주시고 추천해 주신 관리자님들 덕분입니다.<br>감사의 의미로 엔케팔린을 보내드립니다.</p>
+      <div class="gift-ek"><i class="ek"></i>2,500</div>
+      <div class="lbrow"><button class="main" id="giftOk">받기</button><button class="arca" id="giftArca">응원하러 가기 ↗</button></div>
+    </div></div>
+    <div class="lbpop" id="attPop" hidden><div class="lbc">
+      <button class="lbx" id="attX">✕</button>
+      <p class="lbk">DAILY</p>
+      <h3>일일 출석 보상</h3>
+      <p class="lbd" id="attSub"></p>
+      <div class="att-grid" id="attGrid"></div>
+      <div class="att-res" id="attRes"></div>
+      <div class="lbrow"><button class="main" id="attOk">출석하기</button></div>
+    </div></div>`);
+})();
+function giftClaim() {
+  if (PROF.st.gift2500) return false;
+  PROF.st.gift2500 = 1; addEk(2500); saveProf(); drawProf();
+  SFX.shimmer && SFX.shimmer(); SFX.pop && SFX.pop('E'); return true;
+}
+function lbBurst(card, cols) {
+  const b = document.createElement('div'); b.className = 'lb-burst';
+  for (let i = 0; i < 36; i++) { const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 170, e = document.createElement('i'); e.style.setProperty('--x', Math.cos(a) * r + 'px'); e.style.setProperty('--y', Math.sin(a) * r + 'px'); e.style.background = cols[i % cols.length]; e.style.animationDelay = Math.random() * 0.12 + 's'; b.appendChild(e); }
+  card.appendChild(b); setTimeout(() => b.remove(), 1300);
+}
+function giftClose() { $('giftPop').hidden = true; if (attReady()) setTimeout(attOpen, 350); }
+function giftFx() {
+  const card = $('giftPop').querySelector('.lbc'), ek = card.querySelector('.gift-ek');
+  card.classList.remove('got'); void card.offsetWidth; card.classList.add('got'); ek.classList.add('pop');
+  lbBurst(card, ['#7ef0dc', '#ffcf5a', '#ff5a48', '#fff']);
+  if (!card.querySelector('.lb-got')) ek.insertAdjacentHTML('afterend', '<div class="lb-got">수령 완료!</div>');
+  const row = card.querySelector('.lbrow'); row.innerHTML = '<button class="main" id="giftClose">닫기</button><button class="arca" id="giftArca2">응원하러 가기 ↗</button>';
+  $('giftClose').onclick = giftClose; $('giftArca2').onclick = () => { try { window.open(GIFT_URL, '_blank', 'noopener'); } catch (e) { location.href = GIFT_URL; } };
+}
+$('giftOk').onclick = () => { if (giftClaim()) giftFx(); else giftClose(); };
+$('giftArca').onclick = () => { if (giftClaim()) giftFx(); try { window.open(GIFT_URL, '_blank', 'noopener'); } catch (e) { location.href = GIFT_URL; } };
+function welcomeFlow() {
+  attBadge();
+  if ($('start').hidden) return;
+  if (!PROF.st.gift2500) { $('giftPop').hidden = false; SFX.shimmer && SFX.shimmer(); return; }
+  if (attReady()) attOpen();
+}
+function attDraw(stampIdx) {
+  const a = attState(), cyc = a.n % ATT.length, ready = attReady(), todayIdx = ready ? cyc : (cyc + ATT.length - 1) % ATT.length;
+  const g = $('attGrid'); g.innerHTML = '';
+  ATT.forEach((r, i) => {
+    const el = document.createElement('div');
+    el.className = 'att-d' + (r.title ? ' t' : '') + ((ready ? i < cyc : i <= todayIdx) ? ' done' : '') + (i === todayIdx ? ' today' : '') + (i === stampIdx ? ' stamp' : '');
+    el.innerHTML = `<b>${i + 1}일</b><span>${r.title ? '칭호' : ''}</span><span>${r.ek ? '+' + r.ek : ''}</span>`;
+    g.appendChild(el);
+  });
+  $('attSub').textContent = `누적 출석 ${a.n}일 · 7일째와 14일째에는 랜덤 칭호! 평범한 날에도 가끔 행운의 칭호가 따라옵니다.`;
+  $('attOk').disabled = !ready; $('attOk').textContent = ready ? '출석하기' : '오늘은 출석 완료 · 내일 또 만나요';
+}
+function attOpen() { $('attRes').innerHTML = ''; attDraw(-1); $('attPop').hidden = false; SFX.click && SFX.click(); }
+$('attX').onclick = () => { $('attPop').hidden = true; SFX.click && SFX.click(); };
+$('attOk').onclick = () => {
+  if (!attReady()) return;
+  const a = attState(), idx = a.n % ATT.length, r = ATT[idx];
+  a.n++; a.last = todayKey();
+  let ek = r.ek || 0, tid = null, luck = false;
+  if (r.title) { tid = randomTitle(); if (!tid) ek += 800; }
+  else if (Math.random() < ATT_LUCK) { tid = randomTitle(); luck = !!tid; }
+  if (tid) PROF.titles.push(tid);
+  if (ek) addEk(ek);
+  saveProf(); drawProf(); drawAchBadge && drawAchBadge(); attBadge();
+  SFX.load && SFX.load(); setTimeout(() => SFX.shimmer && SFX.shimmer(), 200); if (tid) setTimeout(() => SFX.pop && SFX.pop('E'), 450);
+  attDraw(idx);
+  const card = $('attPop').querySelector('.lbc'); card.classList.remove('got'); void card.offsetWidth; card.classList.add('got');
+  lbBurst(card, tid ? ['#ffcf5a', '#fff2a8', '#ff8ad8', '#7ef0dc'] : ['#ff5a48', '#ffcf5a', '#fff']);
+  const rs = $('attRes'); rs.classList.remove('on'); void rs.offsetWidth; rs.classList.add('on');
+  $('attRes').innerHTML = `${idx + 1}일째 출석! ${ek ? `엔케팔린 +${ek.toLocaleString()}` : ''}` + (tid ? `<br>${luck ? '🍀 행운의 날! ' : ''}새 칭호 ${tbHtml(tid)} 획득!` : r.title ? '<br>(모든 칭호를 가지고 있어서 엔케팔린 +800으로 대신 드렸어요)' : '');
+};
+$('attBtn').onclick = () => { audioInit(); attOpen(); };
+setTimeout(attBadge, 500);
 
 /*__SQ_BEGIN__*/
 // ================= SQUAD (4-player) =================
